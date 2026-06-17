@@ -1,7 +1,8 @@
 'use client'
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
-import { OrderItem } from '@/types'
+import { OrderItem, Product } from '@/types'
+import QrCode from '@/app/components/QrCode'
 
 const emptyItem = (): OrderItem => ({ name: '', quantity: 1, unit_price: 0 })
 
@@ -9,6 +10,7 @@ export default function NewOrder() {
   const router = useRouter()
   const [customerName, setCustomerName] = useState('')
   const [customerContact, setCustomerContact] = useState('')
+  const [customerEmail, setCustomerEmail] = useState('')
   const [items, setItems] = useState<OrderItem[]>([emptyItem()])
   const [discount, setDiscount] = useState(0)
   const [expiresHours, setExpiresHours] = useState(24)
@@ -16,6 +18,25 @@ export default function NewOrder() {
   const [loading, setLoading] = useState(false)
   const [result, setResult] = useState<{ payment_link: string; whatsapp_message: string } | null>(null)
   const [copied, setCopied] = useState(false)
+  const [products, setProducts] = useState<Product[]>([])
+
+  useEffect(() => {
+    fetch('/api/products')
+      .then(r => r.json())
+      .then(d => setProducts(Array.isArray(d) ? d : []))
+      .catch(() => {})
+  }, [])
+
+  function addFromCatalog(id: string) {
+    const p = products.find(x => x.id === id)
+    if (!p) return
+    setItems(prev => {
+      const first = prev[0]
+      const empty = prev.length === 1 && !first.name && first.unit_price === 0
+      const base = empty ? [] : prev
+      return [...base, { name: p.name, quantity: 1, unit_price: Number(p.price) }]
+    })
+  }
 
   const subtotal = items.reduce((a, i) => a + i.unit_price * i.quantity, 0)
   const total = Math.max(0, subtotal - discount)
@@ -45,6 +66,7 @@ export default function NewOrder() {
       body: JSON.stringify({
         customer_name: customerName,
         customer_contact: customerContact,
+        customer_email: customerEmail || undefined,
         items,
         discount: discount || undefined,
         payment_methods: paymentMethods,
@@ -76,6 +98,7 @@ export default function NewOrder() {
           <div className="nav-links">
             <a href="/dashboard">Dashboard</a>
             <a href="/orders">Pedidos</a>
+            <a href="/products">Produtos</a>
           </div>
         </nav>
         <div className="page" style={{ maxWidth: '600px' }}>
@@ -98,6 +121,13 @@ export default function NewOrder() {
             <label>Valor total</label>
             <div style={{ fontSize: '28px', fontWeight: 700, color: 'var(--accent)', marginTop: '4px' }}>
               R$ {total.toFixed(2)}
+            </div>
+          </div>
+
+          <div className="card mb-16" style={{ textAlign: 'center' }}>
+            <label>QR Code do pagamento</label>
+            <div style={{ display: 'flex', justifyContent: 'center', marginTop: '8px' }}>
+              <QrCode value={result.payment_link} />
             </div>
           </div>
 
@@ -148,6 +178,10 @@ export default function NewOrder() {
               <input value={customerContact} onChange={e => setCustomerContact(e.target.value)} placeholder="(45) 99999-9999" />
             </div>
           </div>
+          <div className="field">
+            <label>Email do cliente (para recibo, opcional)</label>
+            <input type="email" value={customerEmail} onChange={e => setCustomerEmail(e.target.value)} placeholder="cliente@email.com" />
+          </div>
         </div>
 
         <div className="card mb-16">
@@ -157,6 +191,21 @@ export default function NewOrder() {
               + Item
             </button>
           </div>
+
+          {products.length > 0 && (
+            <div className="field" style={{ marginBottom: '14px' }}>
+              <label>Adicionar do catálogo</label>
+              <select
+                value=""
+                onChange={e => { if (e.target.value) { addFromCatalog(e.target.value) } }}
+              >
+                <option value="">Selecione um produto...</option>
+                {products.map(p => (
+                  <option key={p.id} value={p.id}>{p.name} — R$ {Number(p.price).toFixed(2)}</option>
+                ))}
+              </select>
+            </div>
+          )}
 
           {items.map((item, idx) => (
             <div key={idx} style={{ display: 'flex', gap: '8px', alignItems: 'flex-end', marginBottom: '10px' }}>

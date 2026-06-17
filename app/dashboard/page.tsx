@@ -41,6 +41,7 @@ export default function Dashboard() {
         <div className="nav-links">
           <a href="/dashboard">Dashboard</a>
           <a href="/orders">Pedidos</a>
+          <a href="/products">Produtos</a>
           <button className="secondary" onClick={logout} style={{ padding: '6px 14px' }}>Sair</button>
         </div>
       </nav>

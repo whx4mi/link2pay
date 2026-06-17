@@ -1,0 +1,14 @@
+import { NextResponse } from 'next/server'
+import { supabaseAdmin } from '@/lib/supabase/admin'
+
+// Endpoint público: status do pedido por id (uuid não adivinhável).
+// Retorna apenas campos seguros para o cliente.
+export async function GET(_req: Request, { params }: { params: { id: string } }) {
+  const { data } = await supabaseAdmin()
+    .from('orders')
+    .select('id, customer_name, items, discount, total, status, paid_at, payment_link')
+    .eq('id', params.id)
+    .maybeSingle()
+  if (!data) return NextResponse.json({ error: 'Não encontrado' }, { status: 404 })
+  return NextResponse.json(data)
+}

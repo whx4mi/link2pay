@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server'
+import { supabaseServer } from '@/lib/supabase/server'
 
 export async function POST() {
-  const res = NextResponse.json({ ok: true })
-  res.cookies.delete('l2p_token')
-  return res
+  const supabase = supabaseServer()
+  await supabase.auth.signOut()
+  return NextResponse.json({ ok: true })
 }

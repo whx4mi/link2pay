@@ -64,6 +64,10 @@ export default function LoginPage() {
         >
           {loading ? 'Entrando...' : 'Entrar'}
         </button>
+
+        <div style={{ textAlign: 'center', marginTop: '16px', fontSize: '13px' }} className="text-muted">
+          Não tem conta? <a href="/signup">Criar agora</a>
+        </div>
       </div>
     </div>
   )

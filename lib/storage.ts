@@ -1,34 +1,12 @@
-import { createClient, SupabaseClient } from '@supabase/supabase-js'
+import { supabaseAdmin } from '@/lib/supabase/admin'
 import { Order } from '@/types'
 
-let _client: SupabaseClient | null = null
-
-function db(): SupabaseClient {
-  if (_client) return _client
-  const url = process.env.SUPABASE_URL
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY
-  if (!url || !key) {
-    throw new Error('SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY são obrigatórios')
-  }
-  _client = createClient(url, key, {
-    auth: { persistSession: false, autoRefreshToken: false }
-  })
-  return _client
-}
-
+// Camada de dados service_role para operações internas (webhook, criação de pedido).
+// Leituras do painel passam pela sessão do usuário (RLS), não por aqui.
 const TABLE = 'orders'
 
-export async function getOrders(): Promise<Order[]> {
-  const { data, error } = await db()
-    .from(TABLE)
-    .select('*')
-    .order('created_at', { ascending: false })
-  if (error) throw error
-  return (data ?? []) as Order[]
-}
-
 export async function getOrder(id: string): Promise<Order | undefined> {
-  const { data, error } = await db().from(TABLE).select('*').eq('id', id).maybeSingle()
+  const { data, error } = await supabaseAdmin().from(TABLE).select('*').eq('id', id).maybeSingle()
   if (error) throw error
   return (data ?? undefined) as Order | undefined
 }
@@ -36,7 +14,7 @@ export async function getOrder(id: string): Promise<Order | undefined> {
 export async function getOrderByPreferenceId(
   preferenceId: string
 ): Promise<Order | undefined> {
-  const { data, error } = await db()
+  const { data, error } = await supabaseAdmin()
     .from(TABLE)
     .select('*')
     .eq('mp_preference_id', preferenceId)
@@ -46,7 +24,7 @@ export async function getOrderByPreferenceId(
 }
 
 export async function saveOrder(order: Order): Promise<void> {
-  const { error } = await db().from(TABLE).upsert(order, { onConflict: 'id' })
+  const { error } = await supabaseAdmin().from(TABLE).upsert(order, { onConflict: 'id' })
   if (error) throw error
 }
 
@@ -55,7 +33,7 @@ export async function updateOrderStatus(
   status: Order['status'],
   extra?: Partial<Order>
 ): Promise<Order | null> {
-  const { data, error } = await db()
+  const { data, error } = await supabaseAdmin()
     .from(TABLE)
     .update({ status, ...extra })
     .eq('id', id)

@@ -1,22 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { verifyAdminCredentials, signToken } from '@/lib/auth'
+import { supabaseServer } from '@/lib/supabase/server'
 
+// Login via Supabase Auth (define os cookies de sessão).
 export async function POST(req: NextRequest) {
   const { email, password } = await req.json()
-
-  const valid = await verifyAdminCredentials(email, password)
-  if (!valid) {
-    return NextResponse.json({ error: 'Credenciais inválidas' }, { status: 401 })
+  const supabase = supabaseServer()
+  const { error } = await supabase.auth.signInWithPassword({ email, password })
+  if (error) {
+    return NextResponse.json({ error: 'Email ou senha inválidos' }, { status: 401 })
   }
-
-  const token = await signToken({ email, role: 'admin' })
-
-  const response = NextResponse.json({ ok: true })
-  response.cookies.set('l2p_token', token, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: 'lax',
-    maxAge: 60 * 60 * 12 // 12h
-  })
-  return response
+  return NextResponse.json({ ok: true })
 }

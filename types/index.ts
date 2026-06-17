@@ -4,10 +4,21 @@ export interface OrderItem {
   unit_price: number
 }
 
+export interface Product {
+  id: string
+  store_id: string
+  name: string
+  price: number
+  active: boolean
+  created_at: string
+}
+
 export interface Order {
   id: string
+  store_id?: string
   customer_name: string
   customer_contact?: string
+  customer_email?: string
   items: OrderItem[]
   discount?: number
   total: number

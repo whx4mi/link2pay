@@ -1,54 +1,43 @@
-# Deploy — GitHub → Vercel
+# Deploy — GitHub → Vercel (Fase 1: multi-lojista)
 
-## 1. Pegar a Service Role Key do Supabase
-Projeto **Link2Pay** já criado (ref `kiljjvheasxinbzlguyd`, região sa-east-1).
-
-1. Acesse https://supabase.com/dashboard/project/kiljjvheasxinbzlguyd/settings/api-keys
-2. Copie a **`service_role`** (secret). Ela será `SUPABASE_SERVICE_ROLE_KEY`.
-3. O `SUPABASE_URL` é `https://kiljjvheasxinbzlguyd.supabase.co`.
-
-> A tabela `orders` já está criada, com RLS ativo (acesso só server-side).
-
-## 2. Subir pro GitHub
-No terminal, dentro da pasta do projeto:
-
-```bash
-git init
-git add .
-git commit -m "Link2Pay: Supabase storage + deploy"
-git branch -M main
-# crie um repo vazio em https://github.com/new (ex: link2pay)
-git remote add origin https://github.com/SEU_USUARIO/link2pay.git
-git push -u origin main
-```
-
-> O `.gitignore` já protege `.env*`, `node_modules`, `.next` e a pasta-lixo `{app`.
-> Apague a pasta `{app` manualmente no Explorer quando puder (ela não atrapalha).
-
-## 3. Conectar na Vercel
-1. https://vercel.com/new → **Import** o repo `link2pay`.
-2. Framework: **Next.js** (detectado automaticamente). Não mude nada no build.
-3. Em **Environment Variables**, adicione todas (Production):
+## Variáveis de ambiente (Vercel + .env.local)
 
 | Variável | Valor |
 |---|---|
-| `MP_ACCESS_TOKEN` | Access Token de produção do Mercado Pago |
-| `MP_WEBHOOK_SECRET` | sua chave secreta do webhook |
-| `JWT_SECRET` | string aleatória forte |
-| `ADMIN_EMAIL` | seu email de login |
-| `ADMIN_PASSWORD_HASH` | hash gerado por `node scripts/hash-password.js SUA_SENHA` |
-| `RESEND_API_KEY` | API key do Resend |
-| `NOTIFY_EMAIL` | email que recebe as confirmações |
 | `SUPABASE_URL` | `https://kiljjvheasxinbzlguyd.supabase.co` |
-| `SUPABASE_SERVICE_ROLE_KEY` | service_role copiada no passo 1 |
-| `NEXT_PUBLIC_URL` | URL final do app (ex: `https://link2pay.vercel.app`) |
+| `SUPABASE_SERVICE_ROLE_KEY` | service_role do dashboard Supabase |
+| `NEXT_PUBLIC_SUPABASE_URL` | `https://kiljjvheasxinbzlguyd.supabase.co` |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | `sb_publishable_HPIruJ4gQ_RRVF7ihoh5Fw_t8Aoxnn0` |
+| `ENCRYPTION_KEY` | `Ss0ECT6i+wfRXeG7P99UPFDApRwQuCJwNNgiYLayq70=` |
+| `RESEND_API_KEY` | API key do Resend (opcional, p/ email) |
+| `NEXT_PUBLIC_URL` | URL pública do app (ex: `https://link2pay.vercel.app`) |
 
-4. **Deploy**.
+> **Service role key:** https://supabase.com/dashboard/project/kiljjvheasxinbzlguyd/settings/api-keys
 
-## 4. Pós-deploy
-1. Pegue a URL final da Vercel e ajuste `NEXT_PUBLIC_URL` (redeploy se mudou).
-2. No Mercado Pago → Webhooks: aponte para `https://SUA_URL/api/webhook`, evento `payment`.
-3. Teste: faça login, crie um pedido, gere o link, pague no sandbox/produção e confira o email.
+**Não são mais usadas** (pode remover do Vercel): `ADMIN_EMAIL`, `ADMIN_PASSWORD_HASH`,
+`JWT_SECRET`, `MP_ACCESS_TOKEN`, `MP_WEBHOOK_SECRET`, `NOTIFY_EMAIL`.
+O token do Mercado Pago e o email de aviso agora são **por loja** (cadastrados no onboarding).
 
-## Redeploy automático
-A partir daqui, todo `git push` na branch `main` redeploya sozinho na Vercel.
+## Supabase Auth
+Por padrão a **confirmação de email vem ligada**. Para cadastro instantâneo (sem confirmar email),
+desligue em Authentication → Providers → Email → **Confirm email**. Caso contrário, o lojista
+precisa confirmar o email antes do primeiro login.
+
+## Novo fluxo do app
+1. `/signup` — lojista cria conta.
+2. `/onboarding` — cria a loja e cola o **Access Token de produção** do Mercado Pago dele.
+3. `/dashboard` — gera links; cada link usa o token da própria loja e o dinheiro cai na conta dele.
+
+O login fixo de admin acabou — você cria sua própria conta de lojista.
+
+## Subir e publicar
+```bash
+git add .
+git commit -m "Fase 1: SaaS multi-lojista (Supabase Auth + loja + token MP por loja)"
+git push
+```
+Adicione/atualize as variáveis acima no Vercel **antes** do deploy. Depois é só `git push` pra redeploy.
+
+## Pendência conhecida (Fase 3)
+A página `/orders/[id]` (para onde o cliente volta após pagar) está atrás de login — o cliente
+não consegue vê-la. Vira "página pública do pedido" na Fase 3.

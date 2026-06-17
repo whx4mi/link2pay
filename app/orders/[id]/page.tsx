@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react'
 import { useParams, useSearchParams } from 'next/navigation'
 import { Order } from '@/types'
+import QrCode from '@/app/components/QrCode'
 
 function statusLabel(s: string) {
   const m: Record<string, string> = { paid: 'Pago', pending: 'Aguardando', expired: 'Expirado', cancelled: 'Cancelado' }
@@ -102,6 +103,9 @@ export default function OrderDetail() {
               <button className="primary" style={{ whiteSpace: 'nowrap', padding: '6px 14px' }} onClick={copyLink}>
                 {copied ? '✓ Copiado' : 'Copiar'}
               </button>
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'center', marginTop: '14px' }}>
+              <QrCode value={order.payment_link} size={160} />
             </div>
             {order.whatsapp_message && (
               <a href={order.whatsapp_message} target="_blank" rel="noreferrer">

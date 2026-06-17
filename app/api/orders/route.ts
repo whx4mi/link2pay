@@ -1,20 +1,24 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getOrders, getOrder } from '@/lib/storage'
-import { getSession } from '@/lib/auth'
+import { supabaseServer } from '@/lib/supabase/server'
 
+// Lista/detalhe de pedidos do lojista logado. RLS garante isolamento por loja.
 export async function GET(req: NextRequest) {
-  const session = await getSession()
-  if (!session) return NextResponse.json({ error: 'Não autorizado' }, { status: 401 })
+  const supabase = supabaseServer()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return NextResponse.json({ error: 'Não autorizado' }, { status: 401 })
 
   const { searchParams } = new URL(req.url)
   const id = searchParams.get('id')
 
   if (id) {
-    const order = await getOrder(id)
-    if (!order) return NextResponse.json({ error: 'Não encontrado' }, { status: 404 })
-    return NextResponse.json(order)
+    const { data, error } = await supabase.from('orders').select('*').eq('id', id).maybeSingle()
+    if (error || !data) return NextResponse.json({ error: 'Não encontrado' }, { status: 404 })
+    return NextResponse.json(data)
   }
 
-  const orders = await getOrders()
-  return NextResponse.json(orders)
+  const { data } = await supabase
+    .from('orders')
+    .select('*')
+    .order('created_at', { ascending: false })
+  return NextResponse.json(data ?? [])
 }

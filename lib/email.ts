@@ -1,7 +1,34 @@
 import { Resend } from 'resend'
 import { Order } from '@/types'
 
-export async function sendPaymentConfirmationEmail(order: Order) {
+// Recibo enviado ao CLIENTE quando o pagamento é confirmado.
+export async function sendCustomerReceiptEmail(order: Order, storeName: string) {
+  if (!order.customer_email) return
+  const resend = new Resend(process.env.RESEND_API_KEY)
+  const total = order.total.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+  const items = order.items
+    .map(i => `• ${i.quantity}x ${i.name} — ${(i.quantity * i.unit_price).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}`)
+    .join('\n')
+
+  await resend.emails.send({
+    from: 'Link2Pay <noreply@link2pay.app>',
+    to: order.customer_email,
+    subject: `Recibo de pagamento — ${storeName} (${total})`,
+    html: `
+      <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;padding:24px;color:#222">
+        <h2 style="color:#00a86b;margin:0 0 8px">✅ Pagamento confirmado</h2>
+        <p>Olá ${order.customer_name}, recebemos seu pagamento. Obrigado!</p>
+        <p style="color:#666"><strong>${storeName}</strong></p>
+        <hr style="border:none;border-top:1px solid #eee;margin:16px 0"/>
+        <pre style="background:#f6f6f6;padding:12px;border-radius:6px;white-space:pre-wrap">${items}</pre>
+        <p style="font-size:20px"><strong>Total: ${total}</strong></p>
+        <p style="color:#999;font-size:12px">Pedido ${order.id}</p>
+      </div>
+    `
+  })
+}
+
+export async function sendPaymentConfirmationEmail(order: Order, notifyEmail: string) {
   const resend = new Resend(process.env.RESEND_API_KEY)
   const total = order.total.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
   const items = order.items
@@ -14,7 +41,7 @@ export async function sendPaymentConfirmationEmail(order: Order) {
 
   await resend.emails.send({
     from: 'Link2Pay <noreply@link2pay.app>',
-    to: process.env.NOTIFY_EMAIL!,
+    to: notifyEmail,
     subject: `✅ Pagamento confirmado — ${order.customer_name} (${total})`,
     html: `
       <div style="font-family:monospace;max-width:600px;margin:0 auto;padding:24px;background:#0f0f0f;color:#e0e0e0;border-radius:8px">

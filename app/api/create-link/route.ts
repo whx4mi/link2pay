@@ -2,17 +2,21 @@ import { NextRequest, NextResponse } from 'next/server'
 import { MercadoPagoConfig, Preference } from 'mercadopago'
 import { v4 as uuidv4 } from 'uuid'
 import { saveOrder } from '@/lib/storage'
-import { getSession } from '@/lib/auth'
+import { getCurrentStore } from '@/lib/store'
+import { decrypt } from '@/lib/crypto'
 import { Order, OrderItem } from '@/types'
 
-const mp = new MercadoPagoConfig({ accessToken: process.env.MP_ACCESS_TOKEN! })
-
 export async function POST(req: NextRequest) {
-  const session = await getSession()
-  if (!session) return NextResponse.json({ error: 'Não autorizado' }, { status: 401 })
+  const store = await getCurrentStore()
+  if (!store) {
+    return NextResponse.json({ error: 'Configure sua loja primeiro' }, { status: 401 })
+  }
+  if (!store.mp_access_token_enc) {
+    return NextResponse.json({ error: 'Conecte sua conta Mercado Pago' }, { status: 400 })
+  }
 
   const body = await req.json()
-  const { customer_name, customer_contact, items, discount, payment_methods, expires_hours } = body
+  const { customer_name, customer_contact, customer_email, items, discount, payment_methods, expires_hours } = body
 
   if (!customer_name || !items?.length) {
     return NextResponse.json({ error: 'Dados inválidos' }, { status: 400 })
@@ -20,10 +24,12 @@ export async function POST(req: NextRequest) {
 
   const subtotal = items.reduce((acc: number, i: OrderItem) => acc + i.unit_price * i.quantity, 0)
   const total = Math.max(0, subtotal - (discount || 0))
+  // A API de preferências do MP não tem campo de desconto; aplicamos proporcional nos itens.
+  const discountFactor = subtotal > 0 ? total / subtotal : 1
 
   const orderId = uuidv4()
+  const mp = new MercadoPagoConfig({ accessToken: decrypt(store.mp_access_token_enc) })
 
-  // Excluir métodos de pagamento
   const excludedMethods: string[] = []
   if (!payment_methods.includes('credit_card')) excludedMethods.push('credit_card')
   if (!payment_methods.includes('debit_card')) excludedMethods.push('debit_card')
@@ -35,22 +41,19 @@ export async function POST(req: NextRequest) {
       items: items.map((i: OrderItem) => ({
         title: i.name,
         quantity: i.quantity,
-        unit_price: i.unit_price,
+        unit_price: Math.round(i.unit_price * discountFactor * 100) / 100,
         currency_id: 'BRL'
       })),
-      ...(discount && {
-        discounts: [{ name: 'Desconto', amount: discount }]
-      }),
       payment_methods: {
         excluded_payment_types: excludedMethods.map(id => ({ id }))
       },
       expiration_date_to: new Date(Date.now() + (expires_hours || 24) * 3600 * 1000).toISOString(),
       back_urls: {
-        success: `${process.env.NEXT_PUBLIC_URL}/orders/${orderId}?status=success`,
-        failure: `${process.env.NEXT_PUBLIC_URL}/orders/${orderId}?status=failure`,
-        pending: `${process.env.NEXT_PUBLIC_URL}/orders/${orderId}?status=pending`
+        success: `${process.env.NEXT_PUBLIC_URL}/p/${orderId}?status=success`,
+        failure: `${process.env.NEXT_PUBLIC_URL}/p/${orderId}?status=failure`,
+        pending: `${process.env.NEXT_PUBLIC_URL}/p/${orderId}?status=pending`
       },
-      notification_url: `${process.env.NEXT_PUBLIC_URL}/api/webhook`
+      notification_url: `${process.env.NEXT_PUBLIC_URL}/api/webhook?store=${store.id}`
     }
   })
 
@@ -63,8 +66,10 @@ export async function POST(req: NextRequest) {
 
   const order: Order = {
     id: orderId,
+    store_id: store.id,
     customer_name,
     customer_contact,
+    customer_email,
     items,
     discount,
     total,
