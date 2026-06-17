@@ -2,6 +2,17 @@
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 
+// Normaliza igual ao slugify do servidor, para o preview ao vivo.
+function normalizeSlug(s: string): string {
+  return s
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 40)
+}
+
 export default function Settings() {
   const router = useRouter()
   const [name, setName] = useState('')
@@ -45,6 +56,7 @@ export default function Settings() {
     setMsg('')
     const body: Record<string, string> = { name, whatsapp, notify_email: notifyEmail }
     if (mpToken) body.mp_access_token = mpToken
+    if (slug.trim()) body.slug = slug
     const res = await fetch('/api/store', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -53,6 +65,7 @@ export default function Settings() {
     setSaving(false)
     if (res.ok) {
       setMsg('Salvo com sucesso!')
+      if (slug.trim()) setSlug(normalizeSlug(slug))
       if (mpToken) { setHasToken(true); setMpToken('') }
     } else {
       const d = await res.json()
@@ -117,6 +130,18 @@ export default function Settings() {
               <div className="field">
                 <label>Nome da loja *</label>
                 <input value={name} onChange={e => setName(e.target.value)} placeholder="Lanchonete da Maria" />
+              </div>
+              <div className="field">
+                <label>Link da vitrine (personalizado)</label>
+                <input value={slug} onChange={e => setSlug(e.target.value)} placeholder="andreproducoes" />
+                <div className="text-muted" style={{ fontSize: '12px', marginTop: '6px' }}>
+                  Ficará: <span style={{ color: 'var(--accent)' }}>
+                    {((typeof window !== 'undefined' ? window.location.origin : (process.env.NEXT_PUBLIC_URL || '')))}/loja/{normalizeSlug(slug) || 'sualoja'}
+                  </span>
+                </div>
+                <div className="text-muted" style={{ fontSize: '12px', marginTop: '4px' }}>
+                  ⚠️ Ao trocar o link, o endereço antigo deixa de funcionar. Avise quem já tem o link salvo.
+                </div>
               </div>
               <div className="field">
                 <label>WhatsApp</label>

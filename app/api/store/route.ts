@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { supabaseServer } from '@/lib/supabase/server'
+import { supabaseAdmin } from '@/lib/supabase/admin'
 import { encrypt } from '@/lib/crypto'
-import { uniqueSlug } from '@/lib/store'
+import { uniqueSlug, slugify } from '@/lib/store'
 
 // Retorna a loja do usuário logado (ou null).
 export async function GET() {
@@ -21,7 +22,7 @@ export async function POST(req: NextRequest) {
   if (!user) return NextResponse.json({ error: 'Não autorizado' }, { status: 401 })
 
   const body = await req.json()
-  const { name, whatsapp, notify_email, mp_access_token } = body
+  const { name, whatsapp, notify_email, mp_access_token, slug } = body
   if (!name) return NextResponse.json({ error: 'Nome da loja é obrigatório' }, { status: 400 })
 
   const fields: Record<string, unknown> = {
@@ -40,7 +41,24 @@ export async function POST(req: NextRequest) {
     .eq('owner_id', user.id)
     .maybeSingle()
 
-  if (!existing || !existing.slug) {
+  // Slug escolhido pelo lojista (editável). Normaliza e garante unicidade.
+  if (typeof slug === 'string' && slug.trim()) {
+    const candidate = slugify(slug)
+    if (candidate.length < 3) {
+      return NextResponse.json({ error: 'O link precisa ter ao menos 3 caracteres (letras, números e hífen).' }, { status: 400 })
+    }
+    if (candidate !== existing?.slug) {
+      const { data: taken } = await supabaseAdmin()
+        .from('stores')
+        .select('id')
+        .eq('slug', candidate)
+        .maybeSingle()
+      if (taken && taken.id !== existing?.id) {
+        return NextResponse.json({ error: 'Esse link já está em uso por outra loja. Escolha outro.' }, { status: 409 })
+      }
+      fields.slug = candidate
+    }
+  } else if (!existing || !existing.slug) {
     fields.slug = await uniqueSlug(name)
   }
 

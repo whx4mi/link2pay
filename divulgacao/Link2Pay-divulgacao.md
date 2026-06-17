@@ -1,6 +1,6 @@
 # Link2Pay — material de divulgação
 
-> Substitua `[SEU WHATSAPP]` pelo seu contato antes de postar.
+> Substitua `(45) 99835-5905` pelo seu contato antes de postar.
 
 ---
 
@@ -18,7 +18,7 @@ Conheça o *Link2Pay*: você gera um link de pagamento em segundos e manda pro c
 
 🔥 O melhor: *sem taxa por venda*. Você paga uma *mensalidade fixa* (via contrato) e pronto — sua margem é sua.
 
-📲 Quero usar na minha loja: *[SEU WHATSAPP]*
+📲 Quero usar na minha loja: *(45) 99835-5905*
 
 ---
 
@@ -28,7 +28,7 @@ Conheça o *Link2Pay*: você gera um link de pagamento em segundos e manda pro c
 
 Gere o link, mande no WhatsApp, o cliente paga no Pix, crédito ou débito. *Sem taxa por venda — mensalidade fixa.*
 
-Link2Pay. Chame: *[SEU WHATSAPP]*
+Link2Pay. Chame: *(45) 99835-5905*
 
 ---
 
