@@ -14,7 +14,11 @@
 | `ADMIN_EMAILS` | Emails (separados por vírgula) com acesso ao `/admin` |
 | `NEXT_PUBLIC_URL` | URL pública do app (ex: `https://link2pay.vercel.app`) |
 
-> O `vercel.json` agendou o cron `/api/cron` de hora em hora. No plano **Hobby** o Vercel executa cron ~1x/dia; no **Pro** ele respeita o intervalo. O Vercel envia o `CRON_SECRET` automaticamente no header de autorização.
+> **Cron (lembrete/expiração):** o plano free do Vercel não permite Cron Jobs, então não há agendamento no `vercel.json`. O endpoint `/api/cron` continua existindo e protegido por `CRON_SECRET`. Para rodar automaticamente, use um agendador externo gratuito (ex.: cron-job.org) chamando uma vez por dia:
+>
+> `https://link2pay.vercel.app/api/cron?key=SEU_CRON_SECRET`
+>
+> (No plano Pro do Vercel dá pra voltar a usar `crons` no `vercel.json`.)
 
 > **Service role key:** https://supabase.com/dashboard/project/kiljjvheasxinbzlguyd/settings/api-keys
 
