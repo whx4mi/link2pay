@@ -10,7 +10,16 @@ export interface Store {
   notify_email: string | null
   mp_access_token_enc: string | null
   plan: string
+  pro_until: string | null
+  suspended: boolean
   created_at: string
+}
+
+// Pro ativo = plano pro e (sem data de expiração OU ainda dentro do prazo).
+export function isStorePro(store: { plan: string; pro_until?: string | null }): boolean {
+  if (store.plan !== 'pro') return false
+  if (!store.pro_until) return true
+  return new Date(store.pro_until) > new Date()
 }
 
 // Loja do usuário logado (via sessão + RLS).

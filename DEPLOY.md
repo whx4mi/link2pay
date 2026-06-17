@@ -11,6 +11,7 @@
 | `ENCRYPTION_KEY` | `Ss0ECT6i+wfRXeG7P99UPFDApRwQuCJwNNgiYLayq70=` |
 | `RESEND_API_KEY` | API key do Resend (opcional, p/ email) |
 | `CRON_SECRET` | Segredo do cron (`/api/cron`) — lembrete/expiração |
+| `ADMIN_EMAILS` | Emails (separados por vírgula) com acesso ao `/admin` |
 | `NEXT_PUBLIC_URL` | URL pública do app (ex: `https://link2pay.vercel.app`) |
 
 > O `vercel.json` agendou o cron `/api/cron` de hora em hora. No plano **Hobby** o Vercel executa cron ~1x/dia; no **Pro** ele respeita o intervalo. O Vercel envia o `CRON_SECRET` automaticamente no header de autorização.
@@ -41,12 +42,13 @@ git push
 ```
 Adicione/atualize as variáveis acima no Vercel **antes** do deploy. Depois é só `git push` pra redeploy.
 
-## Ativar o plano Pro de um lojista (manual / contrato)
-O plano é controlado pela coluna `plan` da tabela `stores`. Para liberar links ilimitados a um lojista, rode no SQL Editor do Supabase:
+## Painel de administração (`/admin`)
+Quem estiver em `ADMIN_EMAILS` (e logado) acessa `/admin`, que lista os lojistas, emails, plano,
+**tempo restante de Pro**, nº de pedidos e receita processada. Botões para **ativar/estender Pro
+(+30d / +90d)** ou **tornar Free** — a forma recomendada de gerir os contratos.
 
-```sql
-update public.stores set plan = 'pro' where slug = 'slug-da-loja';
-```
+Alternativa por SQL (Supabase): `update public.stores set plan='pro', pro_until = now() + interval '30 days' where slug = 'slug-da-loja';`
+
 Plano `free` é limitado a 10 links/mês (configurável em `FREE_MONTHLY_LIMIT`, em `lib/store.ts`).
 
 ## Pendência conhecida (Fase 3)

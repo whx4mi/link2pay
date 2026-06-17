@@ -6,10 +6,10 @@ export async function GET(_req: Request, { params }: { params: { slug: string } 
   const db = supabaseAdmin()
   const { data: store } = await db
     .from('stores')
-    .select('id, name, whatsapp, slug')
+    .select('id, name, whatsapp, slug, suspended')
     .eq('slug', params.slug)
     .maybeSingle()
-  if (!store) return NextResponse.json({ error: 'Não encontrado' }, { status: 404 })
+  if (!store || store.suspended) return NextResponse.json({ error: 'Não encontrado' }, { status: 404 })
 
   const { data: products } = await db
     .from('products')
