@@ -4,12 +4,25 @@ export interface OrderItem {
   unit_price: number
 }
 
+export interface Category {
+  id: string
+  store_id: string
+  name: string
+  sort_order: number
+  created_at: string
+}
+
 export interface Product {
   id: string
   store_id: string
   name: string
   price: number
   active: boolean
+  description?: string | null
+  image_url?: string | null
+  category_id?: string | null
+  sort_order?: number
+  sold_out?: boolean
   created_at: string
 }
 

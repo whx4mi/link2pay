@@ -1,25 +1,39 @@
 import { NextResponse } from 'next/server'
 import { supabaseAdmin } from '@/lib/supabase/admin'
+import { isStorePro } from '@/lib/store'
 
-// Vitrine pública: dados da loja + catálogo ativo, por slug.
+// Vitrine pública: dados da loja + cardápio ativo (categorias + produtos), por slug.
 export async function GET(_req: Request, { params }: { params: { slug: string } }) {
   const db = supabaseAdmin()
   const { data: store } = await db
     .from('stores')
-    .select('id, name, whatsapp, slug, suspended')
+    .select('id, name, whatsapp, slug, suspended, plan, pro_until')
     .eq('slug', params.slug)
     .maybeSingle()
   if (!store || store.suspended) return NextResponse.json({ error: 'Não encontrado' }, { status: 404 })
 
+  const pro = isStorePro(store)
+
   const { data: products } = await db
     .from('products')
-    .select('id, name, price')
+    .select('id, name, price, description, image_url, category_id, sold_out, sort_order')
     .eq('store_id', store.id)
     .eq('active', true)
+    .order('sort_order', { ascending: true })
     .order('name', { ascending: true })
 
+  // Categorias só compõem a vitrine no plano Pro (cardápio completo).
+  const { data: categories } = pro
+    ? await db
+        .from('categories')
+        .select('id, name, sort_order')
+        .eq('store_id', store.id)
+        .order('sort_order', { ascending: true })
+    : { data: [] }
+
   return NextResponse.json({
-    store: { name: store.name, whatsapp: store.whatsapp, slug: store.slug },
+    store: { name: store.name, whatsapp: store.whatsapp, slug: store.slug, pro },
+    categories: categories ?? [],
     products: products ?? []
   })
 }
