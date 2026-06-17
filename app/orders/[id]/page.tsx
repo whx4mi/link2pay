@@ -9,6 +9,25 @@ function statusLabel(s: string) {
   return m[s] || s
 }
 
+// Avisos pré-prontos que o lojista dispara pro cliente após o pagamento.
+function notifyPresets(name: string, store: string) {
+  const quem = store ? ` da ${store}` : ''
+  const oi = `Olá${name ? ' ' + name.split(' ')[0] : ''}!`
+  return [
+    { label: '✅ Confirmado', text: `${oi} Recebemos seu pedido${quem} e ele já entrou na fila. 😊` },
+    { label: '👨‍🍳 Em preparo', text: `${oi} Seu pedido${quem} já está em preparo.` },
+    { label: '🛵 Saiu p/ entrega', text: `${oi} Seu pedido${quem} saiu para entrega e chega já já. 🛵` },
+    { label: '🛍️ Pronto p/ retirada', text: `${oi} Seu pedido${quem} está pronto para retirada. É só vir buscar! 🛍️` },
+  ]
+}
+
+function waDigits(contact?: string): string | null {
+  if (!contact) return null
+  const d = contact.replace(/\D/g, '')
+  if (d.length < 10) return null
+  return d.startsWith('55') ? d : `55${d}`
+}
+
 export default function OrderDetail() {
   const { id } = useParams()
   const searchParams = useSearchParams()
@@ -16,6 +35,8 @@ export default function OrderDetail() {
   const [order, setOrder] = useState<Order | null>(null)
   const [loading, setLoading] = useState(true)
   const [copied, setCopied] = useState(false)
+  const [storeName, setStoreName] = useState('')
+  const [msgIdx, setMsgIdx] = useState(2) // default: saiu para entrega
 
   useEffect(() => {
     fetch(`/api/orders?id=${id}`)
@@ -23,6 +44,13 @@ export default function OrderDetail() {
       .then(data => { setOrder(data); setLoading(false) })
       .catch(() => setLoading(false))
   }, [id])
+
+  useEffect(() => {
+    fetch('/api/store')
+      .then(r => r.json())
+      .then(d => setStoreName(d?.store?.name || ''))
+      .catch(() => {})
+  }, [])
 
   async function copyLink() {
     if (!order?.payment_link) return
@@ -116,6 +144,57 @@ export default function OrderDetail() {
             )}
           </div>
         )}
+
+        {order.status === 'paid' && (() => {
+          const presets = notifyPresets(order.customer_name, storeName)
+          const msg = presets[msgIdx].text
+          const phone = waDigits(order.customer_contact)
+          const waUrl = phone ? `https://wa.me/${phone}?text=${encodeURIComponent(msg)}` : null
+          const mailUrl = order.customer_email
+            ? `mailto:${order.customer_email}?subject=${encodeURIComponent('Atualização do seu pedido' + (storeName ? ' — ' + storeName : ''))}&body=${encodeURIComponent(msg)}`
+            : null
+          return (
+            <div className="card mb-16">
+              <div style={{ fontWeight: 600, marginBottom: '4px' }}>Avisar cliente</div>
+              <div className="text-muted mb-16" style={{ fontSize: '13px' }}>
+                Escolha o aviso e envie pelo seu próprio WhatsApp ou e-mail.
+              </div>
+
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '12px' }}>
+                {presets.map((p, i) => (
+                  <button key={i} onClick={() => setMsgIdx(i)}
+                    className={i === msgIdx ? 'primary' : 'secondary'}
+                    style={{ padding: '6px 12px', fontSize: '13px' }}>
+                    {p.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="text-muted" style={{ fontSize: '13px', fontStyle: 'italic', padding: '10px 12px', background: 'var(--bg)', borderRadius: 'var(--radius)', marginBottom: '12px' }}>
+                {msg}
+              </div>
+
+              <div style={{ display: 'flex', gap: '8px' }}>
+                {waUrl ? (
+                  <a href={waUrl} target="_blank" rel="noreferrer" style={{ flex: 1 }}>
+                    <button className="secondary" style={{ width: '100%', background: '#075E54', color: '#fff', borderColor: 'transparent' }}>
+                      📱 WhatsApp
+                    </button>
+                  </a>
+                ) : (
+                  <button className="secondary" disabled style={{ flex: 1 }} title="Cliente sem telefone válido">📱 Sem telefone</button>
+                )}
+                {mailUrl ? (
+                  <a href={mailUrl} style={{ flex: 1 }}>
+                    <button className="secondary" style={{ width: '100%' }}>✉️ E-mail</button>
+                  </a>
+                ) : (
+                  <button className="secondary" disabled style={{ flex: 1 }} title="Cliente sem e-mail">✉️ Sem e-mail</button>
+                )}
+              </div>
+            </div>
+          )
+        })()}
 
         <div className="text-muted" style={{ fontSize: '12px' }}>
           <div>ID: {order.id}</div>
