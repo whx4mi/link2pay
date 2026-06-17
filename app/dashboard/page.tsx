@@ -10,6 +10,12 @@ function statusLabel(s: string) {
   return m[s] || s
 }
 
+const MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
+
+function brl(v: number) {
+  return v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+}
+
 export default function Dashboard() {
   const router = useRouter()
   const [orders, setOrders] = useState<Order[]>([])
@@ -27,12 +33,36 @@ export default function Dashboard() {
     router.push('/login')
   }
 
+  const paid = orders.filter(o => o.status === 'paid')
+  const revenue = paid.reduce((a, o) => a + o.total, 0)
   const stats = {
     total: orders.length,
-    paid: orders.filter(o => o.status === 'paid').length,
+    paid: paid.length,
     pending: orders.filter(o => o.status === 'pending').length,
-    revenue: orders.filter(o => o.status === 'paid').reduce((a, o) => a + o.total, 0)
+    revenue
   }
+
+  const ticketMedio = paid.length ? revenue / paid.length : 0
+  const conversao = orders.length ? (paid.length / orders.length) * 100 : 0
+
+  const now = new Date()
+  const monthRevenue = paid.reduce((a, o) => {
+    const d = new Date(o.paid_at || o.created_at)
+    return (d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth()) ? a + o.total : a
+  }, 0)
+
+  // Faturamento dos últimos 6 meses
+  const buckets: { label: string; value: number }[] = []
+  for (let i = 5; i >= 0; i--) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1)
+    buckets.push({ label: MONTHS[d.getMonth()], value: 0 })
+  }
+  paid.forEach(o => {
+    const d = new Date(o.paid_at || o.created_at)
+    const diff = (now.getFullYear() - d.getFullYear()) * 12 + (now.getMonth() - d.getMonth())
+    if (diff >= 0 && diff <= 5) buckets[5 - diff].value += o.total
+  })
+  const maxBar = Math.max(1, ...buckets.map(b => b.value))
 
   return (
     <>
@@ -42,6 +72,7 @@ export default function Dashboard() {
           <a href="/dashboard">Dashboard</a>
           <a href="/orders">Pedidos</a>
           <a href="/products">Produtos</a>
+          <a href="/settings">Config</a>
           <button className="secondary" onClick={logout} style={{ padding: '6px 14px' }}>Sair</button>
         </div>
       </nav>
@@ -59,7 +90,7 @@ export default function Dashboard() {
 
         <div className="stat-grid">
           <div className="stat-card">
-            <div className="value">R$ {stats.revenue.toFixed(2)}</div>
+            <div className="value">{brl(stats.revenue)}</div>
             <div className="label">Recebido total</div>
           </div>
           <div className="stat-card">
@@ -73,6 +104,35 @@ export default function Dashboard() {
           <div className="stat-card">
             <div className="value" style={{ color: 'var(--text-muted)' }}>{stats.total}</div>
             <div className="label">Total de pedidos</div>
+          </div>
+        </div>
+
+        <div className="card mb-16">
+          <div style={{ fontWeight: 600, marginBottom: '16px' }}>Vendas</div>
+          <div className="stat-grid" style={{ marginBottom: '20px' }}>
+            <div className="stat-card">
+              <div className="value">{brl(monthRevenue)}</div>
+              <div className="label">Este mês</div>
+            </div>
+            <div className="stat-card">
+              <div className="value">{brl(ticketMedio)}</div>
+              <div className="label">Ticket médio</div>
+            </div>
+            <div className="stat-card">
+              <div className="value">{conversao.toFixed(0)}%</div>
+              <div className="label">Conversão</div>
+            </div>
+          </div>
+
+          <div className="text-muted" style={{ fontSize: '13px', marginBottom: '10px' }}>Faturamento (6 meses)</div>
+          <div style={{ display: 'flex', alignItems: 'flex-end', gap: '10px', height: '140px' }}>
+            {buckets.map((b, i) => (
+              <div key={i} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px', height: '100%', justifyContent: 'flex-end' }}>
+                <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{b.value > 0 ? brl(b.value).replace('R$ ', 'R$') : ''}</div>
+                <div style={{ width: '100%', height: `${(b.value / maxBar) * 100}%`, minHeight: b.value > 0 ? '4px' : '0', background: 'var(--accent)', borderRadius: '6px 6px 0 0', transition: 'height .3s' }} />
+                <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>{b.label}</div>
+              </div>
+            ))}
           </div>
         </div>
 
@@ -100,7 +160,7 @@ export default function Dashboard() {
                 </div>
                 <div className="flex items-center gap-12">
                   <span style={{ fontWeight: 700 }}>
-                    R$ {order.total.toFixed(2)}
+                    {brl(order.total)}
                   </span>
                   <span className={`badge ${order.status}`}>{statusLabel(order.status)}</span>
                 </div>

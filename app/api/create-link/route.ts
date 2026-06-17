@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { MercadoPagoConfig, Preference } from 'mercadopago'
 import { v4 as uuidv4 } from 'uuid'
 import { saveOrder } from '@/lib/storage'
-import { getCurrentStore } from '@/lib/store'
+import { getCurrentStore, countOrdersThisMonth, FREE_MONTHLY_LIMIT } from '@/lib/store'
 import { decrypt } from '@/lib/crypto'
 import { Order, OrderItem } from '@/types'
 
@@ -13,6 +13,16 @@ export async function POST(req: NextRequest) {
   }
   if (!store.mp_access_token_enc) {
     return NextResponse.json({ error: 'Conecte sua conta Mercado Pago' }, { status: 400 })
+  }
+
+  if (store.plan !== 'pro') {
+    const used = await countOrdersThisMonth(store.id)
+    if (used >= FREE_MONTHLY_LIMIT) {
+      return NextResponse.json(
+        { error: `Limite do plano Free (${FREE_MONTHLY_LIMIT} links/mês) atingido. Fale com a gente para liberar o Pro.` },
+        { status: 403 }
+      )
+    }
   }
 
   const body = await req.json()

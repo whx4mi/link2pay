@@ -28,6 +28,30 @@ export async function sendCustomerReceiptEmail(order: Order, storeName: string) 
   })
 }
 
+// Lembrete enviado ao CLIENTE de link de pagamento ainda em aberto.
+export async function sendPaymentReminderEmail(order: Order, storeName: string) {
+  if (!order.customer_email || !order.payment_link) return
+  const resend = new Resend(process.env.RESEND_API_KEY)
+  const total = order.total.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+
+  await resend.emails.send({
+    from: 'Link2Pay <noreply@link2pay.app>',
+    to: order.customer_email,
+    subject: `⏰ Seu pagamento ainda está em aberto — ${storeName} (${total})`,
+    html: `
+      <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;padding:24px;color:#222">
+        <h2 style="margin:0 0 8px">⏰ Pagamento em aberto</h2>
+        <p>Olá ${order.customer_name}, seu pedido em <strong>${storeName}</strong> ainda não foi pago e o link vai expirar em breve.</p>
+        <p style="font-size:20px"><strong>Total: ${total}</strong></p>
+        <p style="margin:24px 0">
+          <a href="${order.payment_link}" style="background:#00a86b;color:#fff;text-decoration:none;padding:14px 28px;border-radius:8px;font-weight:bold;display:inline-block">Pagar agora</a>
+        </p>
+        <p style="color:#999;font-size:12px">Pedido ${order.id}</p>
+      </div>
+    `
+  })
+}
+
 export async function sendPaymentConfirmationEmail(order: Order, notifyEmail: string) {
   const resend = new Resend(process.env.RESEND_API_KEY)
   const total = order.total.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })

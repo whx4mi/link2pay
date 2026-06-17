@@ -1,58 +1,51 @@
-# Link2Pay — Roadmap SaaS multi-lojista
+# Link2Pay — Roadmap
 
-Decisões: **Supabase Auth** · **token MP colado por lojista (criptografado)** · **freemium** (grátis agora, plano mensal pronto pra ativar depois).
-
-## Modelo de dados (multi-tenant)
-
-**`stores`**
-- `id` uuid pk, `owner_id` uuid → `auth.users`
-- `name`, `slug`, `whatsapp`, `notify_email`
-- `mp_access_token_enc` (token MP criptografado AES-256-GCM)
-- `plan` text default `'free'` (`free` | `pro`)
-- `created_at`
-
-**`products`** (catálogo reutilizável)
-- `id` uuid pk, `store_id` → `stores`
-- `name`, `price` numeric, `active` bool, `created_at`
-
-**`orders`** (existente + ajuste)
-- adicionar `store_id` → `stores`
-- adicionar `customer_email` (pra recibo)
-
-**RLS:** cada lojista só acessa o que é dele
-- `stores`: `owner_id = auth.uid()`
-- `products` / `orders`: `store_id in (select id from stores where owner_id = auth.uid())`
-- rotas server-side seguem usando service_role (webhook etc.)
-
-## Mudanças de auth
-- Adotar Supabase Auth (email/senha) no lugar do admin fixo no `.env`.
-- Refatorar `lib/auth.ts`, `middleware.ts` e a tela de login.
-- `getSession()` passa a ler a sessão do Supabase; rotas resolvem o `store_id` do usuário.
-
-## Mercado Pago por lojista
-- `create-link`: usa o `mp_access_token` da loja (descriptografado), não mais o `.env`.
-- `webhook`: pedido → loja → usa o token daquela loja pra validar o pagamento.
-- Token criptografado em repouso com `ENCRYPTION_KEY` (env, AES-256-GCM).
-
-## Freemium
-- `stores.plan` controla limites (ex.: nº de links/mês no `free`).
-- Estrutura de plano mensal pronta; cobrança real fica pra fase futura.
+Decisões de base: **Supabase Auth** · **token MP colado por lojista (criptografado)** · **sem taxa por venda, mensalidade fixa**.
 
 ---
 
-## Fases
+## ✅ Entregue
 
-**Fase 1 — Fundação multi-tenant** (núcleo)
-Supabase Auth · tabelas `stores`/RLS · cadastro + onboarding (criar loja, colar token MP) · `orders.store_id` · `create-link`/`webhook` usando o token da loja.
+**Fase 1 — Fundação multi-lojista**
+Supabase Auth (fim do admin fixo) · tabelas `stores`/`products` com RLS · `orders.store_id` · onboarding (criar loja + colar token MP criptografado) · `create-link` e `webhook` usando o token de cada loja.
 
 **Fase 2 — Catálogo de produtos**
-CRUD de `products` e seleção no `new-order` (fim de redigitar item).
+CRUD de produtos (`/products`) e seleção no novo pedido — fim da redigitação.
 
-**Fase 3 — QR Code + recibo pro cliente**
-QR do link de pagamento · captura de email/whatsapp do cliente · confirmação automática pro comprador.
+**Fase 3 — QR Code + recibo + página pública**
+QR Code do link (presencial) · página pública do pedido (`/p/[id]`, cliente paga sem login) · recibo automático por email pro cliente.
 
-**Fase 4 — Lembrete + freemium + dashboard**
-Tarefa agendada lembrando links não pagos antes de expirar · limites do plano free · painel de vendas (total dia/mês, ticket médio, métodos).
+**Fase 4 — Operação & retenção**
+Cron (`/api/cron`) que **expira pedidos vencidos** e envia **lembrete de link não pago** (até 12h antes de expirar) · **tela de configurações** da loja (editar dados e trocar token MP) · **dashboard de vendas** (faturamento do mês, ticket médio, conversão, gráfico de 6 meses).
 
-**Fase 5 — Futuro**
-OAuth + split do Mercado Pago · planos pagos de verdade · vitrine pública por loja.
+**Fase 5 — Planos & vitrine**
+**Plano Free/Pro** com limite de **10 links/mês** no Free (Pro ilimitado; ativação manual via contrato) · **vitrine pública por loja** (`/loja/[slug]`) com catálogo + botão de pedido no WhatsApp · slug por loja. OAuth+split foi descartado por conflitar com o modelo de mensalidade fixa.
+
+---
+
+## 🔜 Próximas atualizações
+
+**Fase 6 — Ecossistema (integração com os outros apps)**
+- **AgendaOnline** → cobrança de **sinal de agendamento** via Link2Pay.
+- **EntregaRápida** → gerar o link de **cobrança da entrega** ao fechar a rota.
+- **Cobrança recorrente / assinatura** (mensalidades de clientes do lojista).
+- **Link de valor aberto** (sinal, gorjeta, doação — cliente escolhe o valor).
+
+---
+
+## 🛠️ Melhorias técnicas / dívidas
+
+- Atualizar o `next` para um patch `14.2.x` (correção de segurança).
+- **Auto-refresh** da página pública do pedido (atualizar status sem recarregar).
+- Apagar a pasta-lixo `{app` (já ignorada no git).
+- Testes automatizados do fluxo de pagamento (webhook/criação de link).
+
+---
+
+## 💡 Ideias futuras (backlog)
+
+- Cardápio digital + comanda de mesa com QR.
+- Múltiplos usuários por loja (equipe).
+- Notificação por WhatsApp (além do email) na confirmação.
+- Relatórios exportáveis (CSV/PDF).
+- App instalável (PWA) para o lojista.

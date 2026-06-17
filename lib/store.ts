@@ -35,3 +35,37 @@ export async function getStoreById(id: string): Promise<Store | null> {
     .maybeSingle()
   return (data as Store) ?? null
 }
+
+export const FREE_MONTHLY_LIMIT = 10
+
+// Conta pedidos da loja no mês corrente (para o limite do plano Free).
+export async function countOrdersThisMonth(storeId: string): Promise<number> {
+  const start = new Date()
+  start.setDate(1)
+  start.setHours(0, 0, 0, 0)
+  const { count } = await supabaseAdmin()
+    .from('orders')
+    .select('id', { count: 'exact', head: true })
+    .eq('store_id', storeId)
+    .gte('created_at', start.toISOString())
+  return count ?? 0
+}
+
+export function slugify(s: string): string {
+  return s
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 40) || 'loja'
+}
+
+// Gera um slug único para a loja (anexa sufixo se já existir).
+export async function uniqueSlug(base: string): Promise<string> {
+  const db = supabaseAdmin()
+  const slug = slugify(base)
+  const { data } = await db.from('stores').select('id').eq('slug', slug).maybeSingle()
+  if (!data) return slug
+  return `${slug}-${Math.random().toString(36).slice(2, 6)}`
+}

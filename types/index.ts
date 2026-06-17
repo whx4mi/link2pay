@@ -30,4 +30,5 @@ export interface Order {
   whatsapp_message?: string
   created_at: string
   paid_at?: string
+  reminded_at?: string
 }

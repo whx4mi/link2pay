@@ -1,7 +1,7 @@
 import { createServerClient, type CookieOptions } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 
-const PROTECTED = ['/dashboard', '/orders', '/new-order', '/onboarding', '/products']
+const PROTECTED = ['/dashboard', '/orders', '/new-order', '/onboarding', '/products', '/settings']
 
 export async function middleware(request: NextRequest) {
   let response = NextResponse.next({ request })
@@ -52,5 +52,5 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/dashboard/:path*', '/orders/:path*', '/new-order/:path*', '/onboarding/:path*', '/products/:path*']
+  matcher: ['/dashboard/:path*', '/orders/:path*', '/new-order/:path*', '/onboarding/:path*', '/products/:path*', '/settings/:path*']
 }

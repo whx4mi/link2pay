@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { supabaseServer } from '@/lib/supabase/server'
 import { encrypt } from '@/lib/crypto'
+import { uniqueSlug } from '@/lib/store'
 
 // Retorna a loja do usuário logado (ou null).
 export async function GET() {
@@ -35,9 +36,13 @@ export async function POST(req: NextRequest) {
 
   const { data: existing } = await supabase
     .from('stores')
-    .select('id')
+    .select('id, slug')
     .eq('owner_id', user.id)
     .maybeSingle()
+
+  if (!existing || !existing.slug) {
+    fields.slug = await uniqueSlug(name)
+  }
 
   if (existing) {
     const { error } = await supabase.from('stores').update(fields).eq('id', existing.id)
