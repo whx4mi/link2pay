@@ -1,0 +1,36 @@
+import { Resend } from 'resend'
+import { Order } from '@/types'
+
+export async function sendPaymentConfirmationEmail(order: Order) {
+  const resend = new Resend(process.env.RESEND_API_KEY)
+  const total = order.total.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+  const items = order.items
+    .map(i => `• ${i.quantity}x ${i.name} — ${(i.quantity * i.unit_price).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}`)
+    .join('\n')
+
+  const paidAt = order.paid_at
+    ? new Date(order.paid_at).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })
+    : 'Agora'
+
+  await resend.emails.send({
+    from: 'Link2Pay <noreply@link2pay.app>',
+    to: process.env.NOTIFY_EMAIL!,
+    subject: `✅ Pagamento confirmado — ${order.customer_name} (${total})`,
+    html: `
+      <div style="font-family:monospace;max-width:600px;margin:0 auto;padding:24px;background:#0f0f0f;color:#e0e0e0;border-radius:8px">
+        <h2 style="color:#00e096;margin:0 0 16px">✅ Pagamento Confirmado</h2>
+        <p><strong>Cliente:</strong> ${order.customer_name}</p>
+        ${order.customer_contact ? `<p><strong>Contato:</strong> ${order.customer_contact}</p>` : ''}
+        <p><strong>Pago em:</strong> ${paidAt}</p>
+        <hr style="border-color:#333;margin:16px 0"/>
+        <p><strong>Itens:</strong></p>
+        <pre style="background:#1a1a1a;padding:12px;border-radius:4px;color:#ccc">${items}</pre>
+        ${order.discount ? `<p><strong>Desconto:</strong> -${order.discount.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</p>` : ''}
+        <p style="font-size:20px;color:#00e096"><strong>Total: ${total}</strong></p>
+        <hr style="border-color:#333;margin:16px 0"/>
+        <p style="color:#666;font-size:12px">ID do pedido: ${order.id}</p>
+        <p style="color:#666;font-size:12px">ID MP: ${order.mp_preference_id}</p>
+      </div>
+    `
+  })
+}
