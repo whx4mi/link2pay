@@ -33,6 +33,17 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(new URL('/login', request.url))
   }
 
+  // Área de admin: só emails em ADMIN_EMAILS
+  if (pathname.startsWith('/admin')) {
+    const admins = (process.env.ADMIN_EMAILS || '')
+      .split(',')
+      .map(e => e.trim().toLowerCase())
+      .filter(Boolean)
+    if (!user?.email || !admins.includes(user.email.toLowerCase())) {
+      return NextResponse.redirect(new URL('/dashboard', request.url))
+    }
+  }
+
   if (user && isProtected && !pathname.startsWith('/admin')) {
     const { data: store } = await supabase
       .from('stores')
