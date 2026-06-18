@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 export default function Onboarding() {
   const router = useRouter()
   const [name, setName] = useState('')
+  const [segment, setSegment] = useState('outros')
   const [whatsapp, setWhatsapp] = useState('')
   const [notifyEmail, setNotifyEmail] = useState('')
   const [mpToken, setMpToken] = useState('')
@@ -23,6 +24,7 @@ export default function Onboarding() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         name,
+        segment,
         whatsapp,
         notify_email: notifyEmail,
         mp_access_token: mpToken
@@ -53,6 +55,15 @@ export default function Onboarding() {
         <div className="field">
           <label>Nome da loja *</label>
           <input value={name} onChange={e => setName(e.target.value)} placeholder="Lanchonete da Maria" />
+        </div>
+        <div className="field">
+          <label>O que você vende?</label>
+          <select value={segment} onChange={e => setSegment(e.target.value)}>
+            <option value="food">Comida / Delivery</option>
+            <option value="moda">Moda / Acessórios</option>
+            <option value="servicos">Serviços</option>
+            <option value="outros">Outros</option>
+          </select>
         </div>
         <div className="field">
           <label>WhatsApp (opcional)</label>

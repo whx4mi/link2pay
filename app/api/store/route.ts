@@ -25,7 +25,11 @@ export async function POST(req: NextRequest) {
   if (!user) return NextResponse.json({ error: 'Não autorizado' }, { status: 401 })
 
   const body = await req.json()
-  const { name, whatsapp, notify_email, mp_access_token, slug } = body
+  const {
+    name, whatsapp, notify_email, mp_access_token, slug,
+    segment, logo_url, cover_url, accent_color,
+    selfservice_enabled, pay_on_delivery_enabled, open_amount_enabled, open_amount_label,
+  } = body
   if (!name) return NextResponse.json({ error: 'Nome da loja é obrigatório' }, { status: 400 })
 
   const fields: Record<string, unknown> = {
@@ -36,6 +40,28 @@ export async function POST(req: NextRequest) {
   }
   if (mp_access_token) {
     fields.mp_access_token_enc = encrypt(mp_access_token)
+  }
+
+  // Segmento (validado contra a lista permitida).
+  const SEGMENTS = ['food', 'moda', 'servicos', 'outros']
+  if (typeof segment === 'string' && SEGMENTS.includes(segment)) {
+    fields.segment = segment
+  }
+
+  // Identidade da vitrine.
+  if (logo_url !== undefined) fields.logo_url = logo_url || null
+  if (cover_url !== undefined) fields.cover_url = cover_url || null
+  if (accent_color !== undefined) {
+    const c = String(accent_color || '').trim()
+    fields.accent_color = /^#[0-9a-fA-F]{6}$/.test(c) ? c : null
+  }
+
+  // Configurações de pedido na vitrine.
+  if (selfservice_enabled !== undefined) fields.selfservice_enabled = !!selfservice_enabled
+  if (pay_on_delivery_enabled !== undefined) fields.pay_on_delivery_enabled = !!pay_on_delivery_enabled
+  if (open_amount_enabled !== undefined) fields.open_amount_enabled = !!open_amount_enabled
+  if (open_amount_label !== undefined) {
+    fields.open_amount_label = open_amount_label ? String(open_amount_label).slice(0, 60) : null
   }
 
   const { data: existing } = await supabase

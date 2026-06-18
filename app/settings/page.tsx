@@ -22,6 +22,15 @@ export default function Settings() {
   const [hasToken, setHasToken] = useState(false)
   const [plan, setPlan] = useState('free')
   const [slug, setSlug] = useState('')
+  const [segment, setSegment] = useState('outros')
+  const [logoUrl, setLogoUrl] = useState('')
+  const [coverUrl, setCoverUrl] = useState('')
+  const [accentColor, setAccentColor] = useState('#00e096')
+  const [selfservice, setSelfservice] = useState(true)
+  const [payOnDelivery, setPayOnDelivery] = useState(true)
+  const [openAmount, setOpenAmount] = useState(false)
+  const [openAmountLabel, setOpenAmountLabel] = useState('')
+  const [uploading, setUploading] = useState('')
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [msg, setMsg] = useState('')
@@ -38,11 +47,35 @@ export default function Settings() {
           setHasToken(!!d.store.has_mp_token)
           setPlan(d.store.plan || 'free')
           setSlug(d.store.slug || '')
+          setSegment(d.store.segment || 'outros')
+          setLogoUrl(d.store.logo_url || '')
+          setCoverUrl(d.store.cover_url || '')
+          setAccentColor(d.store.accent_color || '#00e096')
+          setSelfservice(d.store.selfservice_enabled ?? true)
+          setPayOnDelivery(d.store.pay_on_delivery_enabled ?? true)
+          setOpenAmount(d.store.open_amount_enabled ?? false)
+          setOpenAmountLabel(d.store.open_amount_label || '')
         }
         setLoading(false)
       })
       .catch(() => setLoading(false))
   }, [])
+
+  async function uploadImage(kind: 'logo' | 'cover', file: File) {
+    setUploading(kind)
+    setError('')
+    const fd = new FormData()
+    fd.append('file', file)
+    const res = await fetch('/api/products/upload', { method: 'POST', body: fd })
+    setUploading('')
+    const d = await res.json()
+    if (res.ok && d.url) {
+      if (kind === 'logo') setLogoUrl(d.url)
+      else setCoverUrl(d.url)
+    } else {
+      setError(d.error || 'Falha no upload da imagem')
+    }
+  }
 
   async function logout() {
     await fetch('/api/auth/logout', { method: 'POST' })
@@ -54,7 +87,15 @@ export default function Settings() {
     setSaving(true)
     setError('')
     setMsg('')
-    const body: Record<string, string> = { name, whatsapp, notify_email: notifyEmail }
+    const body: Record<string, unknown> = {
+      name, whatsapp, notify_email: notifyEmail,
+      segment,
+      logo_url: logoUrl, cover_url: coverUrl, accent_color: accentColor,
+      selfservice_enabled: selfservice,
+      pay_on_delivery_enabled: payOnDelivery,
+      open_amount_enabled: openAmount,
+      open_amount_label: openAmountLabel,
+    }
     if (mpToken) body.mp_access_token = mpToken
     if (slug.trim()) body.slug = slug
     const res = await fetch('/api/store', {
@@ -151,6 +192,75 @@ export default function Settings() {
                 <label>Email para avisos de pagamento</label>
                 <input type="email" value={notifyEmail} onChange={e => setNotifyEmail(e.target.value)} placeholder="voce@email.com" />
               </div>
+              <div className="field">
+                <label>Segmento</label>
+                <select value={segment} onChange={e => setSegment(e.target.value)}>
+                  <option value="food">Comida / Delivery</option>
+                  <option value="moda">Moda / Acessórios</option>
+                  <option value="servicos">Serviços</option>
+                  <option value="outros">Outros</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="card mb-16">
+              <div style={{ fontWeight: 600, marginBottom: '4px' }}>Identidade da vitrine</div>
+              <div className="text-muted" style={{ fontSize: '13px', marginBottom: '12px' }}>
+                Logo, capa e cor de destaque aparecem na sua vitrine pública.
+              </div>
+              <div className="field">
+                <label>Logo</label>
+                <div className="flex items-center" style={{ gap: '12px' }}>
+                  {logoUrl && <img src={logoUrl} alt="logo" style={{ width: 56, height: 56, borderRadius: 10, objectFit: 'cover' }} />}
+                  <input type="file" accept="image/*" disabled={uploading === 'logo'}
+                    onChange={e => { const f = e.target.files?.[0]; if (f) uploadImage('logo', f) }} />
+                  {logoUrl && <button className="secondary" style={{ padding: '6px 12px' }} onClick={() => setLogoUrl('')}>Remover</button>}
+                </div>
+                {uploading === 'logo' && <div className="text-muted" style={{ fontSize: 12, marginTop: 6 }}>Enviando...</div>}
+              </div>
+              <div className="field">
+                <label>Capa</label>
+                <div className="flex items-center" style={{ gap: '12px' }}>
+                  {coverUrl && <img src={coverUrl} alt="capa" style={{ width: 96, height: 48, borderRadius: 8, objectFit: 'cover' }} />}
+                  <input type="file" accept="image/*" disabled={uploading === 'cover'}
+                    onChange={e => { const f = e.target.files?.[0]; if (f) uploadImage('cover', f) }} />
+                  {coverUrl && <button className="secondary" style={{ padding: '6px 12px' }} onClick={() => setCoverUrl('')}>Remover</button>}
+                </div>
+                {uploading === 'cover' && <div className="text-muted" style={{ fontSize: 12, marginTop: 6 }}>Enviando...</div>}
+              </div>
+              <div className="field">
+                <label>Cor de destaque</label>
+                <div className="flex items-center" style={{ gap: '10px' }}>
+                  <input type="color" value={accentColor} onChange={e => setAccentColor(e.target.value)}
+                    style={{ width: 48, height: 36, padding: 0, border: 'none', background: 'none', cursor: 'pointer' }} />
+                  <span className="text-muted" style={{ fontSize: 13 }}>{accentColor}</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="card mb-16">
+              <div style={{ fontWeight: 600, marginBottom: '4px' }}>Pedidos na vitrine</div>
+              <div className="text-muted" style={{ fontSize: '13px', marginBottom: '12px' }}>
+                Deixe o cliente montar o pedido e pagar direto na sua vitrine.
+              </div>
+              <label className="flex items-center" style={{ gap: '10px', marginBottom: '10px', cursor: 'pointer' }}>
+                <input type="checkbox" checked={selfservice} onChange={e => setSelfservice(e.target.checked)} />
+                <span>Carrinho e checkout na vitrine</span>
+              </label>
+              <label className="flex items-center" style={{ gap: '10px', marginBottom: '10px', cursor: 'pointer' }}>
+                <input type="checkbox" checked={payOnDelivery} onChange={e => setPayOnDelivery(e.target.checked)} />
+                <span>Permitir &quot;pagar na entrega/retirada&quot;</span>
+              </label>
+              <label className="flex items-center" style={{ gap: '10px', marginBottom: '8px', cursor: 'pointer' }}>
+                <input type="checkbox" checked={openAmount} onChange={e => setOpenAmount(e.target.checked)} />
+                <span>Botão de valor aberto (sinal, gorjeta, doação)</span>
+              </label>
+              {openAmount && (
+                <div className="field" style={{ marginTop: '6px' }}>
+                  <label>Texto do botão de valor aberto</label>
+                  <input value={openAmountLabel} onChange={e => setOpenAmountLabel(e.target.value)} placeholder="Pagar um valor" />
+                </div>
+              )}
             </div>
 
             <div className="card mb-24">
