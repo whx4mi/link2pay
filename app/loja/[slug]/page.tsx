@@ -44,9 +44,8 @@ export default function Vitrine() {
   }, [slug])
 
   const accent = store?.accent_color || undefined
-  const pageStyle = (accent
-    ? { maxWidth: '560px', marginTop: '24px', ['--accent']: accent }
-    : { maxWidth: '560px', marginTop: '24px' }) as CSSProperties
+  const pageStyle: CSSProperties = { maxWidth: '560px', marginTop: '24px' }
+  if (accent) (pageStyle as Record<string, string>)['--accent'] = accent
 
   function setQty(id: string, qty: number) {
     setCart(c => {

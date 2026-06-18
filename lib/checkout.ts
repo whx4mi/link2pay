@@ -60,7 +60,8 @@ export async function createStoreOrder(store: Store, input: CheckoutInput): Prom
     const preference = await new Preference(mp).create({
       body: {
         external_reference: orderId,
-        items: items.map(i => ({
+        items: items.map((i, idx) => ({
+          id: String(idx + 1),
           title: i.name,
           quantity: i.quantity,
           unit_price: Math.round(i.unit_price * discountFactor * 100) / 100,
