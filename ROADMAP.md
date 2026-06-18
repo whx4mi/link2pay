@@ -18,10 +18,16 @@ Substitui o antigo Free/Pro por **preço único de acesso + teste grátis**:
 
 **Mapa técnico:** reaproveita `plan`/`pro_until`/`suspended` — trial = `plan='pro'` com `pro_until = hoje+60d`; acesso expira quando `pro_until` passa. Sem migração.
 
-**Fase 1 (em andamento, sem cobrança real):** trial no onboarding · bloqueio de acesso expirado (middleware → `/assinatura`) · `create-link` bloqueia sem acesso · tela `/assinatura` (status + preço) · banner de contagem no dashboard.
-**Fase 2 (requer conta MP da plataforma + preço):** cobrança avulsa (Pix/cartão) e assinatura recorrente (Pix Automático/cartão) na conta da plataforma · webhook de assinatura atualiza o acesso · retentativa em falha.
+**✅ Fase 1 (entregue):** trial de 60 dias no onboarding · bloqueio de acesso expirado (middleware → `/assinatura`) · `create-link` bloqueia sem acesso · tela `/assinatura` (status + preço) · banner de contagem no dashboard · trava de cardápio na vitrine quando sem acesso.
+**✅ Fase 2 (entregue, validado/OK):** `lib/billing.ts` + rotas `/api/billing/subscribe` (assinatura recorrente — Pix Automático/cartão), `/api/billing/pay-once` (avulso) e `/api/billing/webhook` (renova o acesso) · coluna `stores.mp_subscription_id`. **Requer no Vercel:** `PLATFORM_MP_ACCESS_TOKEN` (e opcional `MP_WEBHOOK_SECRET`). Cobrança confirmada por André (jun/2026).
 
 > O feature-gating Free/Pro (categorias/fotos só Pro) fica **superado** por este modelo: com acesso ativo, tudo é liberado. O código de gating continua válido — muda só a condição (acesso ativo em vez de plano).
+
+### ⏭️ Próximos passos do billing (pendências)
+- **Gestão da assinatura:** cancelar/pausar pelo painel; refletir `preapproval` cancelado (parar de renovar; deixar expirar no `pro_until`).
+- **Sincronizar ciclo real:** hoje cada pagamento aprovado soma +31 dias; avaliar usar a data real da próxima cobrança do MP.
+- **Validação de origem:** ativar `MP_WEBHOOK_SECRET` após testar.
+- **Lembretes:** e-mail/aviso D-7 e D-1 antes de expirar o trial/assinatura (pode usar o `/api/cron`).
 
 ---
 
@@ -48,21 +54,15 @@ Tabela `categories` + RLS · produto rico (`description`, `image_url`, `category
 **Aviso ao cliente (wa.me + email)**
 No detalhe do pedido pago: presets de status (confirmado / em preparo / saiu para entrega / pronto para retirada) com botões WhatsApp (`wa.me`) e email (`mailto`) pré-preenchidos. Sem custo e sem risco de ban (não usa API não oficial).
 
+**Fase 6 — Núcleo de comércio self-service (entregue, no ar)**
+Seletor de segmento (`stores.segment`, onboarding + settings; textos do painel e da vitrine adaptam ao nicho) · identidade da vitrine (logo, capa, cor de destaque) · **carrinho self-service** na vitrine + checkout (entrega/retirada, endereço, observações) → **pagar online (Pix/cartão)** ou **pagar na entrega** · **link de valor aberto** · helper `lib/checkout.ts` (`createStoreOrder`) + `/api/public/checkout` · **notificação de novo pedido ao lojista** (`sendNewOrderEmail`) + dados de entrega nos e-mails. Novas colunas — stores: `segment`, `logo_url`, `cover_url`, `accent_color`, `selfservice_enabled`, `pay_on_delivery_enabled`, `open_amount_enabled`, `open_amount_label`; orders: `fulfillment`, `address`, `notes`, `pay_on_delivery`, `source`.
+
+**Documentação & institucional (entregue)**
+Página pública `/documentacao` (guia do lojista: criar conta → conectar MP → cadastrar produtos) · rodapé global **"Techvel Consulting"** + botão flutuante de suporte WhatsApp (some em `/loja` e `/p`) + link **"Reportar um erro"** (`components/SiteChrome.tsx`) · botão de documentação no `/signup` · remetente de e-mail via `EMAIL_FROM` (ver `docs/RESEND-SETUP.md`).
+
 ---
 
 ## 🔜 Próximas atualizações
-
-### Fase 6 — Núcleo de comércio (vertical-agnóstico) · **prioridade máxima**
-O que entrega valor para qualquer segmento e sustenta a venda do Pro.
-
-- **Seletor de segmento no onboarding** (`stores.segment`: food | moda | serviços | outros). Barato, e habilita o gating por nicho + métrica de quem assina.
-- **Pedido self-service na vitrine** (era cardápio Fase C):
-  - Carrinho montado pelo cliente direto na vitrine.
-  - Checkout: nome, contato, tipo (**entrega** ou **retirada**), endereço, observações.
-  - Gera o pedido + **link de pagamento (Link2Pay)** ou **"pagar na entrega"** (dinheiro/cartão).
-  - Pedido **cai no painel do lojista** automaticamente.
-- **Identidade da vitrine** (logo, cor de destaque, capa) — cross-vertical, barato, alto impacto.
-- **Link de valor aberto** (sinal, gorjeta, doação — cliente escolhe o valor) — quick win.
 
 ### Fase 7 — Módulo Food/Delivery (Pro · sob demanda)
 Construir quando houver lojista food ativo. Liberado no Pro para lojas com `segment = food`.
@@ -71,7 +71,7 @@ Construir quando houver lojista food ativo. Liberado no Pro para lojas com `segm
 - **Pizza meio a meio** (só com cliente pizzaria).
 - **Taxa de entrega** (fixa ou por bairro/raio) e **pedido mínimo**.
 - **Horário de funcionamento** (aberto/fechado) e **pausar loja**.
-- **Status do pedido** persistido (recebido → preparo → saiu → entregue) — evolução do aviso manual já entregue.
+- **Status do pedido** persistido (recebido → preparo → saiu → entregue) — evolução do aviso manual já entregue. **Fecha o ciclo do "pague na entrega"** (hoje esses pedidos ficam `pending` para sempre, sem evento de pagamento).
 - **Painel de pedidos ao vivo** (KDS simples; versão pesada só com volume).
 - **Integração EntregaRápida** — montar rota a partir dos pedidos.
 
@@ -93,10 +93,11 @@ Não construir no escuro. O seletor de segmento indica a prioridade.
 
 ## 🛠️ Dívidas técnicas (contínuo)
 
+- **Configurar Resend em produção:** verificar domínio próprio + definir `EMAIL_FROM` (hoje cai no remetente de teste `onboarding@resend.dev`). Guia em `docs/RESEND-SETUP.md`.
 - **Atualizar `next` para patch `14.2.x`** (correção de segurança) — fazer já.
 - **Auto-refresh** do status na página pública do pedido (sem recarregar).
 - **Apagar a pasta-lixo `{app`** (já ignorada no git).
-- **Testes automatizados** do fluxo de pagamento (webhook / criação de link) — crítico por mexer com dinheiro.
+- **Testes automatizados:** atualizar E2E pro modelo de assinatura e cobrir o **checkout público/self-service** (`/api/public/checkout`) — crítico por mexer com dinheiro.
 
 ---
 
