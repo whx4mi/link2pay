@@ -2,6 +2,10 @@ import { NextResponse } from 'next/server'
 import { supabaseAdmin } from '@/lib/supabase/admin'
 import { isStorePro } from '@/lib/store'
 
+// Sempre dinâmico: a vitrine deve refletir o catálogo em tempo real
+// (sem cache de fetch/rota do Next, que serviria dados desatualizados).
+export const dynamic = 'force-dynamic'
+
 // Vitrine pública: dados da loja + cardápio ativo (categorias + produtos), por slug.
 export async function GET(_req: Request, { params }: { params: { slug: string } }) {
   const db = supabaseAdmin()

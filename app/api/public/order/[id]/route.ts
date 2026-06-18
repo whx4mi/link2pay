@@ -1,6 +1,9 @@
 import { NextResponse } from 'next/server'
 import { supabaseAdmin } from '@/lib/supabase/admin'
 
+// Sempre dinâmico: o status do pedido muda (pago/expirado) e não pode vir de cache.
+export const dynamic = 'force-dynamic'
+
 // Endpoint público: status do pedido por id (uuid não adivinhável).
 // Retorna apenas campos seguros para o cliente.
 export async function GET(_req: Request, { params }: { params: { id: string } }) {
