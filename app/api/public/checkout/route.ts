@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { supabaseAdmin } from '@/lib/supabase/admin'
 import { hasAccess, Store } from '@/lib/store'
 import { createStoreOrder } from '@/lib/checkout'
+import { sendNewOrderEmail } from '@/lib/email'
 import { OrderItem } from '@/types'
 
 export const dynamic = 'force-dynamic'
@@ -109,6 +110,16 @@ export async function POST(req: NextRequest) {
       pay_on_delivery: onDelivery,
       source: open_amount !== undefined && open_amount !== null ? 'open_amount' : 'selfservice',
     })
+
+    // Avisa o lojista do novo pedido (não bloqueia a resposta se o e-mail falhar).
+    if (s.notify_email) {
+      try {
+        await sendNewOrderEmail(order, s.notify_email)
+      } catch (e) {
+        console.error('[Checkout] falha ao notificar lojista', e)
+      }
+    }
+
     return NextResponse.json({
       id: order.id,
       payment_link: order.payment_link ?? null,

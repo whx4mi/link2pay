@@ -29,6 +29,9 @@ npm-debug.log*
 # testes automatizados (não versionar)
 /e2e
 
+# material de divulgação/marketing (não versionar)
+/marketing
+
 # typescript
 *.tsbuildinfo
 next-env.d.ts

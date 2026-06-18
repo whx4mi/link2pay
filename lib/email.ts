@@ -1,6 +1,60 @@
 import { Resend } from 'resend'
 import { Order } from '@/types'
 
+// Escape básico para campos livres do cliente (nome, endereço, obs) em e-mails HTML.
+function esc(s?: string | null): string {
+  return String(s ?? '')
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;')
+}
+
+// Bloco de entrega/retirada reutilizado nos avisos ao lojista.
+function deliveryHtml(order: Order): string {
+  const ful = order.fulfillment === 'delivery' ? '🛵 Entrega'
+    : order.fulfillment === 'pickup' ? '🏪 Retirada' : ''
+  if (!ful && !order.address && !order.notes) return ''
+  return [
+    ful ? `<p><strong>Tipo:</strong> ${ful}</p>` : '',
+    order.address ? `<p><strong>Endereço:</strong> ${esc(order.address)}</p>` : '',
+    order.notes ? `<p><strong>Observações:</strong> ${esc(order.notes)}</p>` : '',
+  ].join('')
+}
+
+// Aviso ao LOJISTA de que um novo pedido chegou pela vitrine (self-service).
+// Usado principalmente para "pagar na entrega", que não gera evento de pagamento.
+export async function sendNewOrderEmail(order: Order, notifyEmail: string) {
+  if (!notifyEmail) return
+  const resend = new Resend(process.env.RESEND_API_KEY)
+  const total = order.total.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+  const items = order.items
+    .map(i => `• ${i.quantity}x ${esc(i.name)} — ${(i.quantity * i.unit_price).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}`)
+    .join('\n')
+  const pay = order.pay_on_delivery
+    ? `💵 Pagamento na ${order.fulfillment === 'delivery' ? 'entrega' : 'retirada'}`
+    : '⏳ Aguardando pagamento online'
+
+  await resend.emails.send({
+    from: 'Link2Pay <noreply@link2pay.app>',
+    to: notifyEmail,
+    subject: `🛎️ Novo pedido — ${esc(order.customer_name)} (${total})`,
+    html: `
+      <div style="font-family:monospace;max-width:600px;margin:0 auto;padding:24px;background:#0f0f0f;color:#e0e0e0;border-radius:8px">
+        <h2 style="color:#00e096;margin:0 0 16px">🛎️ Novo pedido recebido</h2>
+        <p><strong>Cliente:</strong> ${esc(order.customer_name)}</p>
+        ${order.customer_contact ? `<p><strong>Contato:</strong> ${esc(order.customer_contact)}</p>` : ''}
+        <p style="color:#00e096"><strong>${pay}</strong></p>
+        <hr style="border-color:#333;margin:16px 0"/>
+        ${deliveryHtml(order)}
+        <p><strong>Itens:</strong></p>
+        <pre style="background:#1a1a1a;padding:12px;border-radius:4px;color:#ccc;white-space:pre-wrap">${items}</pre>
+        <p style="font-size:20px;color:#00e096"><strong>Total: ${total}</strong></p>
+        <hr style="border-color:#333;margin:16px 0"/>
+        <p style="color:#666;font-size:12px">ID do pedido: ${order.id}</p>
+      </div>
+    `
+  })
+}
+
 // Recibo enviado ao CLIENTE quando o pagamento é confirmado.
 export async function sendCustomerReceiptEmail(order: Order, storeName: string) {
   if (!order.customer_email) return
@@ -74,6 +128,7 @@ export async function sendPaymentConfirmationEmail(order: Order, notifyEmail: st
         ${order.customer_contact ? `<p><strong>Contato:</strong> ${order.customer_contact}</p>` : ''}
         <p><strong>Pago em:</strong> ${paidAt}</p>
         <hr style="border-color:#333;margin:16px 0"/>
+        ${deliveryHtml(order)}
         <p><strong>Itens:</strong></p>
         <pre style="background:#1a1a1a;padding:12px;border-radius:4px;color:#ccc">${items}</pre>
         ${order.discount ? `<p><strong>Desconto:</strong> -${order.discount.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</p>` : ''}
