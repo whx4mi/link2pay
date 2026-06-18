@@ -76,6 +76,12 @@ export default function SignupPage() {
           {loading ? 'Criando...' : 'Criar conta'}
         </button>
 
+        <a href="/documentacao">
+          <button className="secondary" style={{ width: '100%', marginTop: '10px', padding: '12px' }}>
+            📘 Ver a documentação
+          </button>
+        </a>
+
         <div style={{ textAlign: 'center', marginTop: '16px', fontSize: '13px' }} className="text-muted">
           Já tem conta? <a href="/login">Entrar</a>
         </div>

@@ -219,12 +219,6 @@ export default function Documentacao() {
             <button className="primary" style={{ padding: '12px 28px', fontSize: 15 }}>Criar minha loja grátis</button>
           </a>
         </div>
-
-        <div style={{ textAlign: 'center', marginTop: 24 }}>
-          <span className="text-muted" style={{ fontSize: 12 }}>
-            Link<span style={{ color: accent }}>2</span>Pay — pagamentos para o pequeno comércio
-          </span>
-        </div>
       </div>
     </>
   )
