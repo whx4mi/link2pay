@@ -96,6 +96,15 @@ export default function OrderDetail() {
           {order.customer_contact && (
             <div className="text-muted mb-8">📱 {order.customer_contact}</div>
           )}
+          {order.fulfillment && (
+            <div className="text-muted mb-8">{order.fulfillment === 'delivery' ? '🛵 Entrega' : '🏪 Retirada'}{order.pay_on_delivery ? ' • 💵 pagar na ' + (order.fulfillment === 'delivery' ? 'entrega' : 'retirada') : ''}</div>
+          )}
+          {order.address && (
+            <div className="text-muted mb-8">📍 {order.address}</div>
+          )}
+          {order.notes && (
+            <div className="text-muted mb-8">📝 {order.notes}</div>
+          )}
           <div className="text-muted" style={{ fontSize: '12px' }}>
             Criado em {new Date(order.created_at).toLocaleString('pt-BR')}
           </div>

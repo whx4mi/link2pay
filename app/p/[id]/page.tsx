@@ -64,9 +64,25 @@ export default function PublicOrder() {
           <span>Total</span>
           <span style={{ color: 'var(--accent)' }}>R$ {order.total.toFixed(2)}</span>
         </div>
+        {(order.fulfillment || order.address || order.notes) && (
+          <div style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid var(--border)', fontSize: 13 }} className="text-muted">
+            {order.fulfillment && <div>{order.fulfillment === 'delivery' ? '🛵 Entrega' : '🏪 Retirada'}</div>}
+            {order.address && <div>📍 {order.address}</div>}
+            {order.notes && <div>📝 {order.notes}</div>}
+          </div>
+        )}
       </div>
 
-      {order.status === 'pending' && order.payment_link && (
+      {order.status === 'pending' && order.pay_on_delivery && (
+        <div className="card" style={{ textAlign: 'center' }}>
+          <div style={{ fontWeight: 700, fontSize: 16, marginBottom: 6 }}>✅ Pedido recebido!</div>
+          <div className="text-muted" style={{ fontSize: 14 }}>
+            Pagamento na {order.fulfillment === 'delivery' ? 'entrega' : 'retirada'}. A loja já foi avisada.
+          </div>
+        </div>
+      )}
+
+      {order.status === 'pending' && !order.pay_on_delivery && order.payment_link && (
         <div className="card" style={{ textAlign: 'center' }}>
           <a href={order.payment_link} target="_blank" rel="noreferrer">
             <button className="primary" style={{ width: '100%', padding: '14px', fontSize: '16px' }}>

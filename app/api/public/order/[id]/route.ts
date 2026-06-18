@@ -9,7 +9,7 @@ export const dynamic = 'force-dynamic'
 export async function GET(_req: Request, { params }: { params: { id: string } }) {
   const { data } = await supabaseAdmin()
     .from('orders')
-    .select('id, customer_name, items, discount, total, status, paid_at, payment_link')
+    .select('id, customer_name, items, discount, total, status, paid_at, payment_link, fulfillment, address, notes, pay_on_delivery')
     .eq('id', params.id)
     .maybeSingle()
   if (!data) return NextResponse.json({ error: 'Não encontrado' }, { status: 404 })

@@ -11,7 +11,7 @@ export async function GET(_req: Request, { params }: { params: { slug: string } 
   const db = supabaseAdmin()
   const { data: store } = await db
     .from('stores')
-    .select('id, name, whatsapp, slug, suspended, plan, pro_until')
+    .select('id, name, whatsapp, slug, suspended, plan, pro_until, segment, logo_url, cover_url, accent_color, selfservice_enabled, pay_on_delivery_enabled, open_amount_enabled, open_amount_label, mp_access_token_enc')
     .eq('slug', params.slug)
     .maybeSingle()
   if (!store || store.suspended) return NextResponse.json({ error: 'Não encontrado' }, { status: 404 })
@@ -51,7 +51,22 @@ export async function GET(_req: Request, { params }: { params: { slug: string } 
       }))
 
   return NextResponse.json({
-    store: { name: store.name, whatsapp: store.whatsapp, slug: store.slug, pro },
+    store: {
+      name: store.name,
+      whatsapp: store.whatsapp,
+      slug: store.slug,
+      pro,
+      segment: store.segment ?? 'outros',
+      logo_url: store.logo_url ?? null,
+      cover_url: store.cover_url ?? null,
+      accent_color: store.accent_color ?? null,
+      // Pedidos online só quando há acesso ativo, recurso ligado e (para pagamento online) token MP.
+      selfservice: pro && !!store.selfservice_enabled,
+      pay_on_delivery: pro && !!store.pay_on_delivery_enabled,
+      can_pay_online: !!store.mp_access_token_enc,
+      open_amount: pro && !!store.open_amount_enabled,
+      open_amount_label: store.open_amount_label || 'Pagar um valor',
+    },
     categories: categories ?? [],
     products: productsOut
   })
