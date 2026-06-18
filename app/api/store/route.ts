@@ -9,10 +9,13 @@ export async function GET() {
   const supabase = supabaseServer()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return NextResponse.json({ error: 'Não autorizado' }, { status: 401 })
+  const admins = (process.env.ADMIN_EMAILS || '').split(',').map(e => e.trim().toLowerCase()).filter(Boolean)
+  const is_admin = !!user.email && admins.includes(user.email.toLowerCase())
+
   const { data } = await supabase.from('stores').select('*').eq('owner_id', user.id).maybeSingle()
-  if (!data) return NextResponse.json({ store: null })
+  if (!data) return NextResponse.json({ store: null, is_admin })
   const { mp_access_token_enc, ...safe } = data
-  return NextResponse.json({ store: { ...safe, has_mp_token: !!mp_access_token_enc } })
+  return NextResponse.json({ store: { ...safe, has_mp_token: !!mp_access_token_enc, is_admin } })
 }
 
 // Cria ou atualiza a loja do usuário (criptografa o token MP).

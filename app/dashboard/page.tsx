@@ -21,6 +21,7 @@ export default function Dashboard() {
   const [orders, setOrders] = useState<Order[]>([])
   const [loading, setLoading] = useState(true)
   const [accessDays, setAccessDays] = useState<number | null>(null)
+  const [isAdmin, setIsAdmin] = useState(false)
 
   useEffect(() => {
     fetch('/api/orders')
@@ -35,6 +36,7 @@ export default function Dashboard() {
       .then(d => {
         const u = d?.store?.pro_until
         if (u) setAccessDays(Math.max(0, Math.ceil((new Date(u).getTime() - Date.now()) / 86400000)))
+        setIsAdmin(!!d?.store?.is_admin || !!d?.is_admin)
       })
       .catch(() => {})
   }, [])
@@ -84,6 +86,7 @@ export default function Dashboard() {
           <a href="/orders">Pedidos</a>
           <a href="/products">Produtos</a>
           <a href="/settings">Config</a>
+          {isAdmin && <a href="/admin" style={{ color: 'var(--accent)', fontWeight: 600 }}>Admin</a>}
           <button className="secondary" onClick={logout} style={{ padding: '6px 14px' }}>Sair</button>
         </div>
       </nav>

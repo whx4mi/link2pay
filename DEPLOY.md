@@ -23,8 +23,8 @@
 > **Service role key:** https://supabase.com/dashboard/project/kiljjvheasxinbzlguyd/settings/api-keys
 
 **Não são mais usadas** (pode remover do Vercel): `ADMIN_EMAIL`, `ADMIN_PASSWORD_HASH`,
-`JWT_SECRET`, `MP_ACCESS_TOKEN`, `MP_WEBHOOK_SECRET`, `NOTIFY_EMAIL`.
-O token do Mercado Pago e o email de aviso agora são **por loja** (cadastrados no onboarding).
+`JWT_SECRET`, `MP_ACCESS_TOKEN`, `NOTIFY_EMAIL`.
+O token do Mercado Pago de **venda** e o email de aviso agora são **por loja** (cadastrados no onboarding).
 
 ## Supabase Auth
 Por padrão a **confirmação de email vem ligada**. Para cadastro instantâneo (sem confirmar email),
@@ -53,7 +53,27 @@ Quem estiver em `ADMIN_EMAILS` (e logado) acessa `/admin`, que lista os lojistas
 
 Alternativa por SQL (Supabase): `update public.stores set plan='pro', pro_until = now() + interval '30 days' where slug = 'slug-da-loja';`
 
-Plano `free` é limitado a 10 links/mês (configurável em `FREE_MONTHLY_LIMIT`, em `lib/store.ts`).
+## Cobrança da plataforma (Fase 2 — assinatura R$ 29,90/mês)
+
+Modelo: **teste grátis de 60 dias** (toda loja nova) → depois **cobrança recorrente** (Pix Automático/cartão) ou **avulso** (Pix/cartão), tudo na **conta MP da plataforma** (≠ token de venda de cada loja). Acesso expirado → bloqueado em `/assinatura`.
+
+**Variáveis novas (Vercel):**
+
+| Variável | Valor |
+|---|---|
+| `PLATFORM_MP_ACCESS_TOKEN` | Access Token de produção da **sua** conta MP (recebe as mensalidades) |
+| `MP_WEBHOOK_SECRET` | (opcional) segredo do webhook da app MP, p/ validar a assinatura `x-signature` |
+
+**Configuração no painel do Mercado Pago (Suas integrações → sua aplicação → Webhooks):**
+- URL de produção: `https://link2pay.vercel.app/api/billing/webhook`
+- Eventos: **Pagamentos** (`payment`), **Planos e Assinaturas** (`subscription_preapproval` e `subscription_authorized_payment`).
+- Copie o **segredo** gerado para `MP_WEBHOOK_SECRET` (recomendado depois de testar).
+
+**Fluxo:** `/assinatura` → botão *Assinar* (`/api/billing/subscribe` → preapproval → `init_point`) ou *Pagar 1 mês* (`/api/billing/pay-once` → Checkout Pro). O webhook (`/api/billing/webhook`) confirma e **estende o acesso** (+31 dias) na loja. O id da assinatura fica em `stores.mp_subscription_id`.
+
+**Teste:** use [usuários de teste do MP](https://www.mercadopago.com.br/developers/pt/docs/subscriptions/additional-content/your-integrations/test/accounts) (um vendedor de teste pra `PLATFORM_MP_ACCESS_TOKEN` e um comprador de teste pra pagar). Pagamentos de teste não disparam webhook real — use o **Simulador** do painel de Webhooks.
+
+> O antigo limite de 10 links/mês do Free foi **substituído** por este modelo: durante o teste/assinatura ativa, tudo é liberado; expirado, bloqueia.
 
 ## Pendência conhecida (Fase 3)
 A página `/orders/[id]` (para onde o cliente volta após pagar) está atrás de login — o cliente
