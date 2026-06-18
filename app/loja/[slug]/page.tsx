@@ -10,10 +10,18 @@ interface VitrineProduct {
 }
 interface VitrineCategory { id: string; name: string }
 interface VitrineStore {
-  name: string; whatsapp: string | null; slug: string
+  name: string; whatsapp: string | null; slug: string; segment?: string
   logo_url?: string | null; cover_url?: string | null; accent_color?: string | null
   selfservice?: boolean; pay_on_delivery?: boolean; can_pay_online?: boolean
   open_amount?: boolean; open_amount_label?: string
+}
+
+// Termos da vitrine por segmento.
+const VIT_COPY: Record<string, { catalog: string; soldOut: string; searchPlaceholder: string }> = {
+  food: { catalog: 'Cardápio', soldOut: 'esgotado', searchPlaceholder: '🔍 Buscar no cardápio...' },
+  moda: { catalog: 'Catálogo', soldOut: 'esgotado', searchPlaceholder: '🔍 Buscar no catálogo...' },
+  servicos: { catalog: 'Serviços', soldOut: 'indisponível', searchPlaceholder: '🔍 Buscar serviço...' },
+  outros: { catalog: 'Catálogo', soldOut: 'indisponível', searchPlaceholder: '🔍 Buscar...' },
 }
 
 function waLink(whatsapp: string, storeName: string) {
@@ -86,6 +94,8 @@ export default function Vitrine() {
   if (loading) return <div className="text-muted" style={{ padding: '40px', textAlign: 'center' }}>Carregando...</div>
   if (!store) return <div className="text-danger" style={{ padding: '40px', textAlign: 'center' }}>Loja não encontrada.</div>
 
+  const vc = VIT_COPY[store.segment || 'outros'] || VIT_COPY.outros
+
   function ProductRow({ p }: { p: VitrineProduct }) {
     const qty = cart[p.id] || 0
     const canBuy = selfservice && !p.sold_out
@@ -97,7 +107,7 @@ export default function Vitrine() {
         <div style={{ flex: 1 }}>
           <div className="flex justify-between" style={{ gap: '8px' }}>
             <span style={{ fontWeight: 600 }}>
-              {p.name}{p.sold_out && <span className="badge pending" style={{ marginLeft: 6, fontSize: 11 }}>esgotado</span>}
+              {p.name}{p.sold_out && <span className="badge pending" style={{ marginLeft: 6, fontSize: 11 }}>{vc.soldOut}</span>}
             </span>
             <span style={{ color: 'var(--accent)', fontWeight: 700, whiteSpace: 'nowrap' }}>R$ {Number(p.price).toFixed(2)}</span>
           </div>
@@ -132,7 +142,7 @@ export default function Vitrine() {
           <img src={store.logo_url} alt={store.name} style={{ width: 72, height: 72, borderRadius: 16, objectFit: 'cover', margin: '0 auto 8px' }} />
         )}
         <h1 style={{ fontSize: '26px', fontWeight: 700 }}>{store.name}</h1>
-        <div className="text-muted" style={{ marginTop: '4px' }}>{selfservice ? 'Faça seu pedido' : 'Cardápio'}</div>
+        <div className="text-muted" style={{ marginTop: '4px' }}>{selfservice ? 'Faça seu pedido' : vc.catalog}</div>
       </div>
 
       {store.open_amount && (
@@ -143,12 +153,12 @@ export default function Vitrine() {
 
       {products.length > 3 && (
         <div className="mb-16">
-          <input value={q} onChange={e => setQ(e.target.value)} placeholder="🔍 Buscar no cardápio..." />
+          <input value={q} onChange={e => setQ(e.target.value)} placeholder={vc.searchPlaceholder} />
         </div>
       )}
 
       {products.length === 0 ? (
-        <div className="card mb-16"><div className="text-muted" style={{ textAlign: 'center', padding: '24px' }}>Cardápio em breve.</div></div>
+        <div className="card mb-16"><div className="text-muted" style={{ textAlign: 'center', padding: '24px' }}>{vc.catalog} em breve.</div></div>
       ) : filtered.length === 0 ? (
         <div className="card mb-16"><div className="text-muted" style={{ textAlign: 'center', padding: '24px' }}>Nada encontrado para "{q}".</div></div>
       ) : (

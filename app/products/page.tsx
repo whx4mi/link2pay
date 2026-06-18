@@ -9,9 +9,47 @@ function isPro(store: { plan?: string; pro_until?: string | null } | null): bool
   return new Date(store.pro_until) > new Date()
 }
 
+// Textos da tela de produtos por segmento (placeholders, títulos e termos).
+interface SegCopy {
+  pageTitle: string; pageSub: string; itemWord: string
+  catPlaceholder: string; namePlaceholder: string; descPlaceholder: string
+  soldOutLabel: string; soldOutBadge: string
+}
+const SEG_COPY: Record<string, SegCopy> = {
+  food: {
+    pageTitle: 'Cardápio', pageSub: 'Monte seu cardápio com categorias, fotos e descrições.', itemWord: 'produto',
+    catPlaceholder: 'Ex: Lanches, Bebidas, Sobremesas',
+    namePlaceholder: 'X-Burguer',
+    descPlaceholder: 'Pão, hambúrguer 150g, queijo, alface e tomate',
+    soldOutLabel: 'Marcar como esgotado', soldOutBadge: 'esgotado',
+  },
+  moda: {
+    pageTitle: 'Catálogo', pageSub: 'Monte seu catálogo com categorias, fotos e descrições.', itemWord: 'peça',
+    catPlaceholder: 'Ex: Camisetas, Calças, Acessórios',
+    namePlaceholder: 'Camiseta básica',
+    descPlaceholder: 'Tamanhos P, M, G · 100% algodão · cor preta',
+    soldOutLabel: 'Marcar como esgotado', soldOutBadge: 'esgotado',
+  },
+  servicos: {
+    pageTitle: 'Serviços', pageSub: 'Cadastre seus serviços com categorias, fotos e descrições.', itemWord: 'serviço',
+    catPlaceholder: 'Ex: Cabelo, Unhas, Estética',
+    namePlaceholder: 'Corte de cabelo',
+    descPlaceholder: 'Duração ~40min · inclui lavagem e finalização',
+    soldOutLabel: 'Marcar como indisponível', soldOutBadge: 'indisponível',
+  },
+  outros: {
+    pageTitle: 'Catálogo', pageSub: 'Monte seu catálogo com categorias, fotos e descrições.', itemWord: 'produto',
+    catPlaceholder: 'Ex: Categoria 1, Categoria 2',
+    namePlaceholder: 'Nome do produto',
+    descPlaceholder: 'Descreva os detalhes do produto',
+    soldOutLabel: 'Marcar como indisponível', soldOutBadge: 'indisponível',
+  },
+}
+
 export default function Products() {
   const router = useRouter()
   const [pro, setPro] = useState(false)
+  const [segment, setSegment] = useState('outros')
   const [products, setProducts] = useState<Product[]>([])
   const [categories, setCategories] = useState<Category[]>([])
   const [loading, setLoading] = useState(true)
@@ -37,6 +75,7 @@ export default function Products() {
       fetch('/api/categories').then(r => r.json()).catch(() => []),
     ])
     setPro(isPro(s?.store ?? null))
+    setSegment(s?.store?.segment || 'outros')
     setProducts(Array.isArray(p) ? p : [])
     setCategories(Array.isArray(c) ? c : [])
     setLoading(false)
@@ -154,6 +193,7 @@ export default function Products() {
   }
 
   const catName = (id?: string | null) => categories.find(c => c.id === id)?.name
+  const t = SEG_COPY[segment] || SEG_COPY.outros
 
   return (
     <>
@@ -170,9 +210,9 @@ export default function Products() {
 
       <div className="page" style={{ maxWidth: '720px' }}>
         <div className="mb-24">
-          <h1 style={{ fontSize: '22px', fontWeight: 700 }}>Cardápio / Catálogo</h1>
+          <h1 style={{ fontSize: '22px', fontWeight: 700 }}>{t.pageTitle}</h1>
           <div className="text-muted" style={{ marginTop: '4px' }}>
-            Monte seu cardápio com categorias, fotos e descrições.
+            {t.pageSub}
           </div>
         </div>
 
@@ -191,7 +231,7 @@ export default function Products() {
           <div className="card mb-24">
             <div style={{ fontWeight: 600, marginBottom: '12px' }}>Categorias</div>
             <div style={{ display: 'flex', gap: '8px', marginBottom: categories.length ? '12px' : 0 }}>
-              <input value={newCat} onChange={e => setNewCat(e.target.value)} placeholder="Ex: Lanches, Bebidas, Sobremesas"
+              <input value={newCat} onChange={e => setNewCat(e.target.value)} placeholder={t.catPlaceholder}
                 onKeyDown={e => { if (e.key === 'Enter') addCategory() }} />
               <button className="primary" style={{ padding: '10px 16px' }} onClick={addCategory}>+ Add</button>
             </div>
@@ -216,7 +256,7 @@ export default function Products() {
           <div style={{ display: 'flex', gap: '8px' }}>
             <div style={{ flex: 3 }}>
               <label>Nome</label>
-              <input value={name} onChange={e => setName(e.target.value)} placeholder="X-Burguer" />
+              <input value={name} onChange={e => setName(e.target.value)} placeholder={t.namePlaceholder} />
             </div>
             <div style={{ flex: 1 }}>
               <label>Preço (R$)</label>
@@ -239,7 +279,7 @@ export default function Products() {
               <div style={{ marginTop: '12px' }}>
                 <label>Descrição</label>
                 <textarea value={description} onChange={e => setDescription(e.target.value)}
-                  rows={2} maxLength={500} placeholder="Pão, hambúrguer 150g, queijo, alface e tomate" />
+                  rows={2} maxLength={500} placeholder={t.descPlaceholder} />
               </div>
 
               <div style={{ marginTop: '12px' }}>
@@ -255,7 +295,7 @@ export default function Products() {
 
               <label className="flex items-center gap-12" style={{ marginTop: '12px', cursor: 'pointer' }}>
                 <input type="checkbox" checked={soldOut} onChange={e => setSoldOut(e.target.checked)} style={{ width: 'auto' }} />
-                <span>Marcar como esgotado</span>
+                <span>{t.soldOutLabel}</span>
               </label>
             </>
           )}
@@ -283,7 +323,7 @@ export default function Products() {
                   {p.image_url && <img src={p.image_url} alt="" style={{ width: 44, height: 44, borderRadius: 8, objectFit: 'cover' }} />}
                   <div>
                     <div style={{ fontWeight: 600 }}>
-                      {p.name} {p.sold_out && <span className="badge pending" style={{ marginLeft: 6 }}>esgotado</span>}
+                      {p.name} {p.sold_out && <span className="badge pending" style={{ marginLeft: 6 }}>{t.soldOutBadge}</span>}
                     </div>
                     {pro && (catName(p.category_id) || p.description) && (
                       <div className="text-muted" style={{ fontSize: '12px' }}>
