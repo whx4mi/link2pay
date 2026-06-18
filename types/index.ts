@@ -41,6 +41,11 @@ export interface Order {
   payment_link?: string
   status: 'pending' | 'paid' | 'expired' | 'cancelled'
   whatsapp_message?: string
+  fulfillment?: 'delivery' | 'pickup' | null
+  address?: string | null
+  notes?: string | null
+  pay_on_delivery?: boolean
+  source?: string
   created_at: string
   paid_at?: string
   reminded_at?: string

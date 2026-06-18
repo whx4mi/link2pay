@@ -12,8 +12,23 @@ export interface Store {
   plan: string
   pro_until: string | null
   suspended: boolean
+  segment: string
+  logo_url: string | null
+  cover_url: string | null
+  accent_color: string | null
+  selfservice_enabled: boolean
+  pay_on_delivery_enabled: boolean
+  open_amount_enabled: boolean
+  open_amount_label: string | null
   created_at: string
 }
+
+export const SEGMENTS = [
+  { value: 'food', label: 'Comida / Delivery' },
+  { value: 'moda', label: 'Moda / Acessórios' },
+  { value: 'servicos', label: 'Serviços' },
+  { value: 'outros', label: 'Outros' },
+] as const
 
 // Modelo de assinatura: preço fixo e período de teste.
 export const TRIAL_DAYS = 60
