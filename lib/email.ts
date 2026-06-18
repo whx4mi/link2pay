@@ -1,6 +1,11 @@
 import { Resend } from 'resend'
 import { Order } from '@/types'
 
+// Remetente. Deve usar um domínio verificado no Resend.
+// Padrão = remetente de teste do Resend (só entrega no e-mail da sua conta Resend).
+// Em produção, defina EMAIL_FROM no Vercel, ex.: 'Link2Pay <avisos@seudominio.com>'.
+const FROM = process.env.EMAIL_FROM || 'Link2Pay <onboarding@resend.dev>'
+
 // Escape básico para campos livres do cliente (nome, endereço, obs) em e-mails HTML.
 function esc(s?: string | null): string {
   return String(s ?? '')
@@ -34,7 +39,7 @@ export async function sendNewOrderEmail(order: Order, notifyEmail: string) {
     : '⏳ Aguardando pagamento online'
 
   await resend.emails.send({
-    from: 'Link2Pay <noreply@link2pay.app>',
+    from: FROM,
     to: notifyEmail,
     subject: `🛎️ Novo pedido — ${esc(order.customer_name)} (${total})`,
     html: `
@@ -65,7 +70,7 @@ export async function sendCustomerReceiptEmail(order: Order, storeName: string) 
     .join('\n')
 
   await resend.emails.send({
-    from: 'Link2Pay <noreply@link2pay.app>',
+    from: FROM,
     to: order.customer_email,
     subject: `Recibo de pagamento — ${storeName} (${total})`,
     html: `
@@ -89,7 +94,7 @@ export async function sendPaymentReminderEmail(order: Order, storeName: string) 
   const total = order.total.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 
   await resend.emails.send({
-    from: 'Link2Pay <noreply@link2pay.app>',
+    from: FROM,
     to: order.customer_email,
     subject: `⏰ Seu pagamento ainda está em aberto — ${storeName} (${total})`,
     html: `
@@ -118,7 +123,7 @@ export async function sendPaymentConfirmationEmail(order: Order, notifyEmail: st
     : 'Agora'
 
   await resend.emails.send({
-    from: 'Link2Pay <noreply@link2pay.app>',
+    from: FROM,
     to: notifyEmail,
     subject: `✅ Pagamento confirmado — ${order.customer_name} (${total})`,
     html: `
