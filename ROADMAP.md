@@ -2,7 +2,26 @@
 
 Decisões de base: **Supabase Auth** · **token MP colado por lojista (criptografado)** · **sem taxa por venda, mensalidade fixa**.
 
-**Princípio de arquitetura:** **núcleo de comércio único (igual para todos os verticais) + módulos por segmento (recursos Pro, construídos sob demanda).** Evitar construir módulos de nicho especulativamente — o seletor de segmento dá o sinal de para onde investir.
+**Princípio de arquitetura:** **núcleo de comércio único (igual para todos os verticais) + módulos por segmento, construídos sob demanda.** Evitar construir módulos de nicho especulativamente — o seletor de segmento dá o sinal de para onde investir.
+
+---
+
+## 💳 Modelo de monetização (decisão atual)
+
+Substitui o antigo Free/Pro por **preço único de acesso + teste grátis**:
+
+- **Preço fixo: R$ 29,90/mês**, acesso a **todas as funcionalidades** (sem feature-gating; quem está com acesso ativo tem tudo).
+- **Teste grátis de 60 dias** ao criar a loja (extensível para 75 via `/admin`).
+- Ao fim do teste: **cobrança recorrente** é o caminho principal (MP Assinaturas — **Pix Automático/cartão**, débito sem exigir cartão), com **fallback de bloqueio + pagamento avulso** (Pix/cartão) para reativar.
+- **Sem taxa por venda** — o dinheiro das vendas continua caindo direto na conta do lojista.
+- **Limites por segmento** (ex.: nº de itens no cardápio de food) ficam para quando existir `stores.segment`; hoje produtos são ilimitados.
+
+**Mapa técnico:** reaproveita `plan`/`pro_until`/`suspended` — trial = `plan='pro'` com `pro_until = hoje+60d`; acesso expira quando `pro_until` passa. Sem migração.
+
+**Fase 1 (em andamento, sem cobrança real):** trial no onboarding · bloqueio de acesso expirado (middleware → `/assinatura`) · `create-link` bloqueia sem acesso · tela `/assinatura` (status + preço) · banner de contagem no dashboard.
+**Fase 2 (requer conta MP da plataforma + preço):** cobrança avulsa (Pix/cartão) e assinatura recorrente (Pix Automático/cartão) na conta da plataforma · webhook de assinatura atualiza o acesso · retentativa em falha.
+
+> O feature-gating Free/Pro (categorias/fotos só Pro) fica **superado** por este modelo: com acesso ativo, tudo é liberado. O código de gating continua válido — muda só a condição (acesso ativo em vez de plano).
 
 ---
 

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { supabaseServer } from '@/lib/supabase/server'
 import { supabaseAdmin } from '@/lib/supabase/admin'
 import { encrypt } from '@/lib/crypto'
-import { uniqueSlug, slugify } from '@/lib/store'
+import { uniqueSlug, slugify, trialEndISO } from '@/lib/store'
 
 // Retorna a loja do usuário logado (ou null).
 export async function GET() {
@@ -66,7 +66,10 @@ export async function POST(req: NextRequest) {
     const { error } = await supabase.from('stores').update(fields).eq('id', existing.id)
     if (error) return NextResponse.json({ error: error.message }, { status: 400 })
   } else {
-    const { error } = await supabase.from('stores').insert(fields)
+    // Nova loja entra com período de teste de 60 dias (acesso completo).
+    const { error } = await supabase
+      .from('stores')
+      .insert({ ...fields, plan: 'pro', pro_until: trialEndISO() })
     if (error) return NextResponse.json({ error: error.message }, { status: 400 })
   }
   return NextResponse.json({ ok: true })

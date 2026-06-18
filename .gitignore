@@ -26,6 +26,9 @@ npm-debug.log*
 # vercel
 .vercel
 
+# testes automatizados (não versionar)
+/e2e
+
 # typescript
 *.tsbuildinfo
 next-env.d.ts

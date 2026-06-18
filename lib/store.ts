@@ -15,11 +15,29 @@ export interface Store {
   created_at: string
 }
 
-// Pro ativo = plano pro e (sem data de expiração OU ainda dentro do prazo).
+// Modelo de assinatura: preço fixo e período de teste.
+export const TRIAL_DAYS = 60
+export const MONTHLY_PRICE_BRL = 29.9
+
+// Fim do período de teste a partir de uma data (padrão: agora).
+export function trialEndISO(from: Date = new Date()): string {
+  const d = new Date(from)
+  d.setDate(d.getDate() + TRIAL_DAYS)
+  return d.toISOString()
+}
+
+// Acesso ativo = plano pro e (sem data de expiração OU ainda dentro do prazo).
+// No modelo de assinatura, isto representa "acesso liberado" (trial ou pago em dia).
 export function isStorePro(store: { plan: string; pro_until?: string | null }): boolean {
   if (store.plan !== 'pro') return false
   if (!store.pro_until) return true
   return new Date(store.pro_until) > new Date()
+}
+
+// Acesso liberado = não suspenso e dentro do prazo (trial ou assinatura ativa).
+export function hasAccess(store: { plan: string; pro_until?: string | null; suspended?: boolean }): boolean {
+  if (store.suspended) return false
+  return isStorePro(store)
 }
 
 // Loja do usuário logado (via sessão + RLS).

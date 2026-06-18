@@ -20,12 +20,23 @@ export default function Dashboard() {
   const router = useRouter()
   const [orders, setOrders] = useState<Order[]>([])
   const [loading, setLoading] = useState(true)
+  const [accessDays, setAccessDays] = useState<number | null>(null)
 
   useEffect(() => {
     fetch('/api/orders')
       .then(r => r.json())
       .then(data => { setOrders(Array.isArray(data) ? data : []); setLoading(false) })
       .catch(() => setLoading(false))
+  }, [])
+
+  useEffect(() => {
+    fetch('/api/store')
+      .then(r => r.json())
+      .then(d => {
+        const u = d?.store?.pro_until
+        if (u) setAccessDays(Math.max(0, Math.ceil((new Date(u).getTime() - Date.now()) / 86400000)))
+      })
+      .catch(() => {})
   }, [])
 
   async function logout() {
@@ -78,6 +89,21 @@ export default function Dashboard() {
       </nav>
 
       <div className="page">
+        {accessDays != null && accessDays <= 21 && (
+          <a href="/assinatura" style={{ textDecoration: 'none' }}>
+            <div className="card mb-16" style={{ borderLeft: '3px solid var(--warning)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px' }}>
+              <div>
+                <div style={{ fontWeight: 600 }}>
+                  {accessDays === 0 ? 'Seu acesso expira hoje' : `Faltam ${accessDays} dia${accessDays === 1 ? '' : 's'} de acesso`}
+                </div>
+                <div className="text-muted" style={{ fontSize: '13px', marginTop: '2px' }}>
+                  Continue com tudo liberado por R$ 29,90/mês.
+                </div>
+              </div>
+              <span className="badge pending" style={{ whiteSpace: 'nowrap' }}>Assinar →</span>
+            </div>
+          </a>
+        )}
         <div className="flex justify-between items-center mb-24">
           <div>
             <h1 style={{ fontSize: '22px', fontWeight: 700 }}>Dashboard</h1>

@@ -35,9 +35,24 @@ export async function GET(_req: Request, { params }: { params: { slug: string } 
         .order('sort_order', { ascending: true })
     : { data: [] }
 
+  // No Free, os recursos de cardápio (foto, descrição, categoria) ficam OCULTOS
+  // na vitrine — sem apagar nada no banco. Ao reativar o Pro, tudo reaparece.
+  const productsOut = pro
+    ? (products ?? [])
+    : (products ?? []).map(p => ({
+        id: p.id,
+        name: p.name,
+        price: p.price,
+        sold_out: p.sold_out,
+        description: null,
+        image_url: null,
+        category_id: null,
+        sort_order: p.sort_order,
+      }))
+
   return NextResponse.json({
     store: { name: store.name, whatsapp: store.whatsapp, slug: store.slug, pro },
     categories: categories ?? [],
-    products: products ?? []
+    products: productsOut
   })
 }

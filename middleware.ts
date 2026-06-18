@@ -1,7 +1,7 @@
 import { createServerClient, type CookieOptions } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 
-const PROTECTED = ['/dashboard', '/orders', '/new-order', '/onboarding', '/products', '/settings', '/admin']
+const PROTECTED = ['/dashboard', '/orders', '/new-order', '/onboarding', '/products', '/settings', '/admin', '/assinatura']
 
 export async function middleware(request: NextRequest) {
   let response = NextResponse.next({ request })
@@ -47,7 +47,7 @@ export async function middleware(request: NextRequest) {
   if (user && isProtected && !pathname.startsWith('/admin')) {
     const { data: store } = await supabase
       .from('stores')
-      .select('id')
+      .select('id, plan, pro_until, suspended')
       .eq('owner_id', user.id)
       .maybeSingle()
     const hasStore = !!store
@@ -57,11 +57,20 @@ export async function middleware(request: NextRequest) {
     if (hasStore && pathname.startsWith('/onboarding')) {
       return NextResponse.redirect(new URL('/dashboard', request.url))
     }
+    // Bloqueio de acesso: trial expirado / assinatura inativa / suspenso.
+    // Enquanto sem acesso, só a tela /assinatura fica disponível.
+    if (hasStore && !pathname.startsWith('/assinatura')) {
+      const active = !store!.suspended && store!.plan === 'pro'
+        && (!store!.pro_until || new Date(store!.pro_until as string) > new Date())
+      if (!active) {
+        return NextResponse.redirect(new URL('/assinatura', request.url))
+      }
+    }
   }
 
   return response
 }
 
 export const config = {
-  matcher: ['/dashboard/:path*', '/orders/:path*', '/new-order/:path*', '/onboarding/:path*', '/products/:path*', '/settings/:path*', '/admin/:path*']
+  matcher: ['/dashboard/:path*', '/orders/:path*', '/new-order/:path*', '/onboarding/:path*', '/products/:path*', '/settings/:path*', '/admin/:path*', '/assinatura/:path*']
 }
