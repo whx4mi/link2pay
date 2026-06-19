@@ -1,0 +1,72 @@
+# Link2Pay — Guia do Lojista
+
+**Receba por Pix, crédito e débito sem maquininha — e ainda tenha um cardápio digital e uma vitrine própria para vender pelo WhatsApp.**
+
+---
+
+## O que é o Link2Pay
+
+O Link2Pay é uma plataforma para o pequeno comércio vender e receber de forma simples. Com ela você:
+
+- Monta um **cardápio/catálogo digital** dos seus produtos (com foto, descrição e preço).
+- Ganha uma **vitrine própria** (um link só seu) para divulgar no Instagram, no status do WhatsApp e para os clientes.
+- Gera **links de pagamento** (Pix, crédito ou débito) e envia pelo WhatsApp, ou cobra no balcão por **QR Code**.
+- Recebe o dinheiro **direto na sua conta** — a plataforma não fica com nada das suas vendas.
+
+Funciona para lanchonete, restaurante, delivery, loja de roupas, brechó, salão, artesão, food truck — qualquer negócio que vende e quer receber fácil.
+
+## Por que usar (em vez da maquininha)
+
+- **Sem taxa por venda.** A maquininha tira um percentual de cada venda; aqui você paga uma **mensalidade fixa** e mantém sua margem inteira.
+- **Sem equipamento.** Não precisa de maquininha nem de loja virtual: tudo pelo celular.
+- **O dinheiro é seu, na hora.** O pagamento é processado pelo Mercado Pago e cai direto na sua conta.
+
+## Quanto custa
+
+- **R$ 29,90 por mês**, com acesso a tudo.
+- **60 dias de teste grátis** ao criar sua conta.
+- **Sem taxa por venda** — você só paga a mensalidade.
+
+Ao fim do teste, você assina pelo próprio painel: **cobrança automática** (Pix Automático ou cartão, renova sozinho) ou **pagamento avulso** mês a mês (Pix/cartão). Seus produtos e dados continuam salvos mesmo se você pausar.
+
+## Como funciona (passo a passo)
+
+1. **Crie sua conta** com e-mail e senha.
+2. **Configure a loja** e conecte o Mercado Pago (você cola o seu *Access Token* — é o que faz o dinheiro cair na sua conta). Já entra com 60 dias grátis.
+3. **Monte o cardápio**: cadastre produtos com categoria, foto, descrição e preço; marque itens "esgotados" quando faltar.
+4. **Divulgue sua vitrine**: seu link fica como `link2pay.vercel.app/loja/sua-loja` (e você pode personalizar esse nome). Coloque na bio do Instagram, no WhatsApp, no Google.
+5. **Cobre**: monte um pedido e gere o link de pagamento para enviar no WhatsApp, ou mostre o **QR Code** no balcão.
+6. **Receba e acompanhe**: quando o cliente paga, você é avisado e o pedido aparece como pago no painel. O cliente recebe um recibo automático.
+7. **Avise o cliente**: no pedido pago, um toque envia "pedido confirmado", "em preparo", "saiu para entrega" ou "pronto para retirada" pelo WhatsApp ou e-mail.
+
+## Recursos principais
+
+- **Cardápio digital** com categorias, fotos, descrições e controle de "esgotado".
+- **Vitrine pública** com busca, organizada por categoria, e link personalizável.
+- **Links de pagamento** (Pix, crédito, débito) com desconto e validade.
+- **QR Code** para cobrança presencial.
+- **Página do pedido** onde o cliente acompanha e paga, sem precisar de cadastro.
+- **Avisos prontos** ao cliente por WhatsApp e e-mail.
+- **Painel de vendas** com faturamento, ticket médio e conversão.
+
+## Dúvidas comuns
+
+**É seguro?** Sim. O pagamento é processado pelo Mercado Pago e o dinheiro cai direto na sua conta. A plataforma só gera o link e organiza seus pedidos.
+
+**Preciso de site ou loja virtual?** Não. Você usa o painel e a vitrine prontos; é só divulgar seu link.
+
+**Já tenho maquininha.** A maquininha cobra um percentual por venda. No Link2Pay a mensalidade é fixa e não há taxa por venda — sua margem fica com você.
+
+**Serve para vender presencialmente?** Sim. Use o QR Code: o cliente aponta a câmera e paga ali no balcão.
+
+**Quando começo a pagar?** Depois dos 60 dias de teste. Antes disso, é grátis e completo.
+
+**Posso cancelar?** Sim. Se não assinar/renovar, o acesso é pausado — seus produtos e dados ficam guardados para quando você voltar.
+
+---
+
+## Suporte
+
+WhatsApp: **(45) 99835-5905**
+
+*Link2Pay — pagamentos, cardápio e vitrine para o seu comércio.*
