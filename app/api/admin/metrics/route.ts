@@ -1,0 +1,121 @@
+import { NextResponse } from 'next/server'
+import { getAdminUser } from '@/lib/admin'
+import { supabaseAdmin } from '@/lib/supabase/admin'
+import { MONTHLY_PRICE_BRL, TRIAL_DAYS } from '@/lib/store'
+
+export const dynamic = 'force-dynamic'
+
+const DAY = 86400000
+
+type StoreRow = {
+  id: string; name: string; slug: string | null; plan: string
+  pro_until: string | null; suspended: boolean; segment: string | null
+  created_at: string; mp_subscription_id: string | null; mp_access_token_enc: string | null
+  selfservice_enabled: boolean | null; pay_on_delivery_enabled: boolean | null; open_amount_enabled: boolean | null
+}
+
+// Classifica o acesso de uma loja num instante.
+function classify(s: StoreRow, now: number): 'assinante' | 'trial' | 'expirada' | 'suspensa' {
+  if (s.suspended) return 'suspensa'
+  const active = s.plan === 'pro' && (!s.pro_until || new Date(s.pro_until).getTime() > now)
+  if (!active) return 'expirada'
+  return s.mp_subscription_id ? 'assinante' : 'trial'
+}
+
+export async function GET() {
+  const admin = await getAdminUser()
+  if (!admin) return NextResponse.json({ error: 'Acesso restrito' }, { status: 403 })
+
+  const db = supabaseAdmin()
+  const now = Date.now()
+
+  const { data: storesRaw } = await db
+    .from('stores')
+    .select('id, name, slug, plan, pro_until, suspended, segment, created_at, mp_subscription_id, mp_access_token_enc, selfservice_enabled, pay_on_delivery_enabled, open_amount_enabled')
+  const stores = (storesRaw ?? []) as StoreRow[]
+
+  const { data: ordersRaw } = await db.from('orders').select('store_id, status, total, created_at, source')
+  const orders = ordersRaw ?? []
+
+  // ---- Bloco A: negócio (mensalidades) ----
+  const buckets = { assinante: 0, trial: 0, expirada: 0, suspensa: 0 }
+  for (const s of stores) buckets[classify(s, now)]++
+
+  const mrr = buckets.assinante * MONTHLY_PRICE_BRL
+
+  const novos7 = stores.filter(s => now - new Date(s.created_at).getTime() <= 7 * DAY).length
+  const novos30 = stores.filter(s => now - new Date(s.created_at).getTime() <= 30 * DAY).length
+
+  // Trials vencendo (loja em trial cujo pro_until cai nos próximos 7/14 dias).
+  const vencendo = stores
+    .filter(s => classify(s, now) === 'trial' && s.pro_until)
+    .map(s => ({ id: s.id, name: s.name, pro_until: s.pro_until!, dias: Math.ceil((new Date(s.pro_until!).getTime() - now) / DAY) }))
+    .filter(v => v.dias >= 0 && v.dias <= 14)
+    .sort((a, b) => a.dias - b.dias)
+  const vencendo7 = vencendo.filter(v => v.dias <= 7).length
+
+  // Conversão trial→pago: entre as lojas cujo trial já terminou (criadas há mais de TRIAL_DAYS).
+  const elegiveis = stores.filter(s => now - new Date(s.created_at).getTime() > TRIAL_DAYS * DAY)
+  const convertidas = elegiveis.filter(s => classify(s, now) === 'assinante').length
+  const conversao = elegiveis.length ? convertidas / elegiveis.length : null
+
+  // ---- Bloco B: saúde do produto ----
+  const agg = new Map<string, { count: number; paid: number; revenue: number; last: number }>()
+  let gmv = 0, pedidosPagos = 0
+  const bySource: Record<string, number> = {}
+  for (const o of orders) {
+    if (!o.store_id) continue
+    const a = agg.get(o.store_id) || { count: 0, paid: 0, revenue: 0, last: 0 }
+    a.count++
+    const t = new Date(o.created_at).getTime()
+    if (t > a.last) a.last = t
+    if (o.status === 'paid') { a.paid++; a.revenue += Number(o.total) || 0; gmv += Number(o.total) || 0; pedidosPagos++ }
+    agg.set(o.store_id, a)
+    const src = o.source || 'manual'
+    bySource[src] = (bySource[src] || 0) + 1
+  }
+  const ticketMedio = pedidosPagos ? gmv / pedidosPagos : 0
+  const pedidos30 = orders.filter(o => now - new Date(o.created_at).getTime() <= 30 * DAY).length
+
+  const nomeById = new Map(stores.map(s => [s.id, s.name]))
+  const ativas7 = Array.from(agg.values()).filter(a => now - a.last <= 7 * DAY).length
+  const ativas30 = Array.from(agg.values()).filter(a => now - a.last <= 30 * DAY).length
+  const inativas = stores.length - ativas30
+
+  const topLojistas = Array.from(agg.entries())
+    .map(([id, a]) => ({ id, name: nomeById.get(id) || '—', revenue: a.revenue, paid: a.paid }))
+    .filter(t => t.revenue > 0)
+    .sort((a, b) => b.revenue - a.revenue)
+    .slice(0, 5)
+
+  const porSegmento: Record<string, number> = {}
+  for (const s of stores) { const seg = s.segment || 'outros'; porSegmento[seg] = (porSegmento[seg] || 0) + 1 }
+
+  const adocao = {
+    selfservice: stores.filter(s => s.selfservice_enabled).length,
+    pay_on_delivery: stores.filter(s => s.pay_on_delivery_enabled).length,
+    open_amount: stores.filter(s => s.open_amount_enabled).length,
+  }
+
+  // ---- Operacional ----
+  const semToken = stores.filter(s => !s.mp_access_token_enc).map(s => ({ id: s.id, name: s.name }))
+
+  return NextResponse.json({
+    negocio: {
+      mrr, precoMensal: MONTHLY_PRICE_BRL,
+      assinantes: buckets.assinante, trials: buckets.trial, expiradas: buckets.expirada, suspensas: buckets.suspensa,
+      novos7, novos30,
+      conversao, elegiveis: elegiveis.length, convertidas,
+      vencendo7, vencendo14: vencendo.length, vencendoLista: vencendo,
+    },
+    produto: {
+      gmv, pedidosPagos, ticketMedio, pedidos30, pedidosTotal: orders.length,
+      ativas7, ativas30, inativas, totalLojas: stores.length,
+      topLojistas, porSegmento, adocao, bySource,
+    },
+    operacional: {
+      semTokenCount: semToken.length, semToken,
+      suspensas: buckets.suspensa,
+    },
+  })
+}

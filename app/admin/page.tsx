@@ -8,7 +8,28 @@ interface AdminStore {
   orders: number; paid: number; revenue: number
 }
 
+interface Metrics {
+  negocio: {
+    mrr: number; precoMensal: number
+    assinantes: number; trials: number; expiradas: number; suspensas: number
+    novos7: number; novos30: number
+    conversao: number | null; elegiveis: number; convertidas: number
+    vencendo7: number; vencendo14: number
+    vencendoLista: { id: string; name: string; pro_until: string; dias: number }[]
+  }
+  produto: {
+    gmv: number; pedidosPagos: number; ticketMedio: number; pedidos30: number; pedidosTotal: number
+    ativas7: number; ativas30: number; inativas: number; totalLojas: number
+    topLojistas: { id: string; name: string; revenue: number; paid: number }[]
+    porSegmento: Record<string, number>
+    adocao: { selfservice: number; pay_on_delivery: number; open_amount: number }
+    bySource: Record<string, number>
+  }
+  operacional: { semTokenCount: number; semToken: { id: string; name: string }[]; suspensas: number }
+}
+
 function brl(v: number) { return v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) }
+function pct(v: number | null) { return v == null ? '—' : `${Math.round(v * 100)}%` }
 
 function proStatus(s: AdminStore): { label: string; cls: string } {
   if (s.suspended) return { label: 'Suspenso', cls: 'expired' }
@@ -22,6 +43,7 @@ function proStatus(s: AdminStore): { label: string; cls: string } {
 export default function Admin() {
   const router = useRouter()
   const [stores, setStores] = useState<AdminStore[]>([])
+  const [metrics, setMetrics] = useState<Metrics | null>(null)
   const [loading, setLoading] = useState(true)
   const [denied, setDenied] = useState(false)
   const [busy, setBusy] = useState('')
@@ -32,6 +54,8 @@ export default function Admin() {
     if (r.status === 403) { setDenied(true); setLoading(false); return }
     const d = await r.json()
     setStores(d.stores || [])
+    const rm = await fetch('/api/admin/metrics')
+    if (rm.ok) setMetrics(await rm.json())
     setLoading(false)
   }
   useEffect(() => { load() }, [])
@@ -39,8 +63,7 @@ export default function Admin() {
   async function act(storeId: string, body: Record<string, unknown>) {
     setBusy(storeId)
     await fetch('/api/admin/stores', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ storeId, ...body })
     })
     await load()
@@ -49,12 +72,6 @@ export default function Admin() {
 
   async function logout() {
     await fetch('/api/auth/logout', { method: 'POST' }); router.push('/login')
-  }
-
-  const totals = {
-    lojas: stores.length,
-    pro: stores.filter(s => !s.suspended && proStatus(s).cls === 'paid').length,
-    receita: stores.reduce((a, s) => a + s.revenue, 0)
   }
 
   return (
@@ -68,9 +85,10 @@ export default function Admin() {
       </nav>
       <div className="page">
         <div className="mb-24">
-          <h1 style={{ fontSize: '22px', fontWeight: 700 }}>Administração</h1>
-          <div className="text-muted" style={{ marginTop: '4px' }}>Lojistas, planos e uso da plataforma.</div>
+          <h1 style={{ fontSize: '22px', fontWeight: 700 }}>Visão geral</h1>
+          <div className="text-muted" style={{ marginTop: '4px' }}>O negócio Link2Pay e a saúde da plataforma.</div>
         </div>
+
         {loading ? (
           <div className="text-muted" style={{ textAlign: 'center', padding: '40px' }}>Carregando...</div>
         ) : denied ? (
@@ -80,18 +98,86 @@ export default function Admin() {
           </div>
         ) : (
           <>
-            <div className="stat-grid mb-24">
-              <div className="stat-card"><div className="value">{totals.lojas}</div><div className="label">Lojistas</div></div>
-              <div className="stat-card"><div className="value">{totals.pro}</div><div className="label">Pro ativos</div></div>
-              <div className="stat-card"><div className="value">{brl(totals.receita)}</div><div className="label">Receita processada</div></div>
-            </div>
+            {metrics && (
+              <>
+                {/* Herói: MRR */}
+                <div className="card mb-16" style={{ background: 'var(--accent, #00a86b)', color: '#fff' }}>
+                  <div style={{ fontSize: '13px', opacity: 0.85 }}>Receita recorrente (MRR)</div>
+                  <div style={{ fontSize: '34px', fontWeight: 800, lineHeight: 1.1 }}>{brl(metrics.negocio.mrr)}</div>
+                  <div style={{ fontSize: '13px', opacity: 0.85, marginTop: 4 }}>
+                    {metrics.negocio.assinantes} assinantes × {brl(metrics.negocio.precoMensal)}
+                  </div>
+                </div>
+
+                {/* Bloco A: negócio */}
+                <div className="stat-grid mb-16">
+                  <div className="stat-card"><div className="value">{metrics.negocio.assinantes}</div><div className="label">Assinantes</div></div>
+                  <div className="stat-card"><div className="value">{metrics.negocio.trials}</div><div className="label">Em trial</div></div>
+                  <div className="stat-card"><div className="value">{metrics.negocio.expiradas}</div><div className="label">Sem acesso</div></div>
+                  <div className="stat-card"><div className="value">{pct(metrics.negocio.conversao)}</div><div className="label">Conversão trial→pago</div></div>
+                  <div className="stat-card"><div className="value">{metrics.negocio.novos30}</div><div className="label">Novos (30d)</div></div>
+                </div>
+
+                {/* Trials vencendo */}
+                {metrics.negocio.vencendoLista.length > 0 && (
+                  <div className="card mb-16">
+                    <div style={{ fontWeight: 700, marginBottom: 8 }}>⏰ Trials vencendo (14 dias)</div>
+                    {metrics.negocio.vencendoLista.map(v => (
+                      <div key={v.id} className="flex justify-between items-center" style={{ padding: '6px 0', borderBottom: '1px solid var(--border, #eee)' }}>
+                        <a href={`/admin/lojistas/${v.id}`}>{v.name}</a>
+                        <span className={`badge ${v.dias <= 7 ? 'expired' : 'pending'}`}>{v.dias}d</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {/* Bloco B: produto */}
+                <div className="stat-grid mb-16">
+                  <div className="stat-card"><div className="value">{brl(metrics.produto.gmv)}</div><div className="label">GMV processado</div></div>
+                  <div className="stat-card"><div className="value">{brl(metrics.produto.ticketMedio)}</div><div className="label">Ticket médio</div></div>
+                  <div className="stat-card"><div className="value">{metrics.produto.ativas30}</div><div className="label">Lojas ativas (30d)</div></div>
+                  <div className="stat-card"><div className="value">{metrics.produto.inativas}</div><div className="label">Inativas</div></div>
+                  <div className="stat-card"><div className="value">{metrics.produto.pedidos30}</div><div className="label">Pedidos (30d)</div></div>
+                </div>
+
+                {/* Top lojistas + operacional */}
+                <div className="flex gap-8 mb-24" style={{ flexWrap: 'wrap' }}>
+                  <div className="card" style={{ flex: '1 1 320px' }}>
+                    <div style={{ fontWeight: 700, marginBottom: 8 }}>Top lojistas (GMV)</div>
+                    {metrics.produto.topLojistas.length === 0 ? (
+                      <div className="text-muted" style={{ fontSize: 13 }}>Sem vendas ainda.</div>
+                    ) : metrics.produto.topLojistas.map((t, i) => (
+                      <div key={t.id} className="flex justify-between items-center" style={{ padding: '5px 0' }}>
+                        <a href={`/admin/lojistas/${t.id}`}>{i + 1}. {t.name}</a>
+                        <span style={{ fontWeight: 600 }}>{brl(t.revenue)}</span>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="card" style={{ flex: '1 1 240px' }}>
+                    <div style={{ fontWeight: 700, marginBottom: 8 }}>Atenção</div>
+                    <div className="flex justify-between" style={{ padding: '5px 0' }}>
+                      <span className="text-muted">Sem token MP</span><span style={{ fontWeight: 600 }}>{metrics.operacional.semTokenCount}</span>
+                    </div>
+                    <div className="flex justify-between" style={{ padding: '5px 0' }}>
+                      <span className="text-muted">Suspensas</span><span style={{ fontWeight: 600 }}>{metrics.operacional.suspensas}</span>
+                    </div>
+                    <div className="flex justify-between" style={{ padding: '5px 0' }}>
+                      <span className="text-muted">Segmentos</span>
+                      <span style={{ fontWeight: 600, fontSize: 12 }}>{Object.entries(metrics.produto.porSegmento).map(([k, v]) => `${k}:${v}`).join(' · ')}</span>
+                    </div>
+                  </div>
+                </div>
+              </>
+            )}
+
+            <h2 style={{ fontSize: '18px', fontWeight: 700, marginBottom: 12 }}>Lojistas ({stores.length})</h2>
             {stores.map(s => {
               const st = proStatus(s)
               return (
                 <div key={s.id} className="card mb-16">
                   <div className="flex justify-between items-center" style={{ marginBottom: '8px' }}>
                     <div>
-                      <div style={{ fontWeight: 700 }}>{s.name}</div>
+                      <div style={{ fontWeight: 700 }}><a href={`/admin/lojistas/${s.id}`}>{s.name}</a></div>
                       <div className="text-muted" style={{ fontSize: '12px' }}>{s.email}</div>
                     </div>
                     <span className={`badge ${st.cls}`}>{st.label}</span>
@@ -110,18 +196,8 @@ export default function Admin() {
                   </div>
 
                   <div className="flex gap-8" style={{ flexWrap: 'wrap', alignItems: 'center' }}>
-                    <input
-                      type="date"
-                      value={dates[s.id] || ''}
-                      onChange={e => setDates(prev => ({ ...prev, [s.id]: e.target.value }))}
-                      style={{ width: 'auto', padding: '6px 10px' }}
-                    />
-                    <button
-                      className="secondary"
-                      style={{ padding: '6px 12px', fontSize: '13px' }}
-                      disabled={busy === s.id || !dates[s.id]}
-                      onClick={() => act(s.id, { action: 'set_until', until: dates[s.id] })}
-                    >Definir validade</button>
+                    <input type="date" value={dates[s.id] || ''} onChange={e => setDates(prev => ({ ...prev, [s.id]: e.target.value }))} style={{ width: 'auto', padding: '6px 10px' }} />
+                    <button className="secondary" style={{ padding: '6px 12px', fontSize: '13px' }} disabled={busy === s.id || !dates[s.id]} onClick={() => act(s.id, { action: 'set_until', until: dates[s.id] })}>Definir validade</button>
                     {s.suspended ? (
                       <button className="primary" style={{ padding: '6px 12px', fontSize: '13px' }} disabled={busy === s.id} onClick={() => act(s.id, { action: 'unsuspend' })}>Reativar</button>
                     ) : (
