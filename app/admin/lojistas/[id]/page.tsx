@@ -63,9 +63,12 @@ export default function Ficha() {
           <div className="card" style={{ textAlign: 'center', padding: '40px' }}>Loja não encontrada.</div>
         ) : (
           <>
-            <div className="mb-24">
-              <h1 style={{ fontSize: '22px', fontWeight: 700 }}>{d0.store.name}</h1>
-              <div className="text-muted" style={{ marginTop: 4, fontSize: 13 }}>{d0.store.email}</div>
+            <div className="flex justify-between items-center mb-24" style={{ flexWrap: 'wrap', gap: 12 }}>
+              <div>
+                <h1 style={{ fontSize: '22px', fontWeight: 700 }}>{d0.store.name}</h1>
+                <div className="text-muted" style={{ marginTop: 4, fontSize: 13 }}>{d0.store.email}</div>
+              </div>
+              <a className="secondary" href={`/admin/lojistas/${id}/ver`} style={{ padding: '8px 14px' }}>👁️ Ver como lojista</a>
             </div>
 
             {/* Resumo */}
