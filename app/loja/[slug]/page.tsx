@@ -239,12 +239,15 @@ function Checkout({ slug, items, total, store, onClose, onDone }: {
   const canOnline = !!store.can_pay_online
   const canDelivery = !!store.pay_on_delivery
   const [payMode, setPayMode] = useState<'online' | 'on_delivery'>(canOnline ? 'online' : 'on_delivery')
+  const [payMethod, setPayMethod] = useState<'pix' | 'cartao' | 'dinheiro'>('pix')
+  const [changeFor, setChangeFor] = useState('')
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
 
   async function submit() {
     if (!name.trim()) { setError('Informe seu nome.'); return }
     if (fulfillment === 'delivery' && !address.trim()) { setError('Informe o endereço de entrega.'); return }
+    if (payMode === 'on_delivery' && !payMethod) { setError('Escolha a forma de pagamento.'); return }
     setSubmitting(true); setError('')
     const res = await fetch('/api/public/checkout', {
       method: 'POST',
@@ -258,6 +261,8 @@ function Checkout({ slug, items, total, store, onClose, onDone }: {
         address: fulfillment === 'delivery' ? address : null,
         notes,
         pay_on_delivery: payMode === 'on_delivery',
+        pay_method: payMode === 'on_delivery' ? payMethod : null,
+        change_for: payMode === 'on_delivery' && payMethod === 'dinheiro' && changeFor ? Number(String(changeFor).replace(',', '.')) : null,
       }),
     })
     const d = await res.json()
@@ -322,6 +327,23 @@ function Checkout({ slug, items, total, store, onClose, onDone }: {
             <button className={payMode === 'online' ? 'primary' : 'secondary'} style={{ flex: 1, padding: 10 }} onClick={() => setPayMode('online')}>Pagar agora (Pix/cartão)</button>
             <button className={payMode === 'on_delivery' ? 'primary' : 'secondary'} style={{ flex: 1, padding: 10 }} onClick={() => setPayMode('on_delivery')}>Pagar na {fulfillment === 'delivery' ? 'entrega' : 'retirada'}</button>
           </div>
+        </div>
+      )}
+
+      {payMode === 'on_delivery' && (
+        <div className="card mb-16">
+          <label>Forma de pagamento na {fulfillment === 'delivery' ? 'entrega' : 'retirada'}</label>
+          <div className="flex" style={{ gap: 8, marginTop: 6 }}>
+            <button className={payMethod === 'pix' ? 'primary' : 'secondary'} style={{ flex: 1, padding: 10 }} onClick={() => setPayMethod('pix')}>Pix</button>
+            <button className={payMethod === 'cartao' ? 'primary' : 'secondary'} style={{ flex: 1, padding: 10 }} onClick={() => setPayMethod('cartao')}>Cartão</button>
+            <button className={payMethod === 'dinheiro' ? 'primary' : 'secondary'} style={{ flex: 1, padding: 10 }} onClick={() => setPayMethod('dinheiro')}>Dinheiro</button>
+          </div>
+          {payMethod === 'dinheiro' && (
+            <div className="field" style={{ marginTop: 10 }}>
+              <label>Precisa de troco? Troco para quanto?</label>
+              <input value={changeFor} onChange={e => setChangeFor(e.target.value)} inputMode="decimal" placeholder="Ex.: 50,00 (deixe vazio se não precisa)" />
+            </div>
+          )}
         </div>
       )}
 

@@ -9,22 +9,49 @@ function statusLabel(s: string) {
   return m[s] || s
 }
 
+const DELIVERY_LABEL: Record<string, string> = {
+  recebido: 'Recebido', confirmado: 'Confirmado', em_separacao: 'Em separação',
+  saiu_entrega: 'Saiu para entrega', entregue: 'Entregue',
+  pronto_retirada: 'Pronto para retirada', retirado: 'Retirado', cancelado: 'Cancelado',
+}
+
+type OrderView = Order & { events?: { status: string; by: string | null; created_at: string }[] }
+
 export default function PublicOrder() {
   const { id } = useParams()
   const searchParams = useSearchParams()
   const returnStatus = searchParams.get('status')
-  const [order, setOrder] = useState<Order | null>(null)
+  const [order, setOrder] = useState<OrderView | null>(null)
   const [loading, setLoading] = useState(true)
+  const [confirming, setConfirming] = useState(false)
 
-  useEffect(() => {
-    fetch(`/api/public/order/${id}`)
-      .then(r => r.json())
-      .then(data => { setOrder(data?.error ? null : data); setLoading(false) })
-      .catch(() => setLoading(false))
-  }, [id])
+  async function load() {
+    try {
+      const r = await fetch(`/api/public/order/${id}`)
+      const data = await r.json()
+      setOrder(data?.error ? null : data)
+    } catch { /* noop */ }
+    setLoading(false)
+  }
+  useEffect(() => { load() }, [id])
+
+  async function confirmReceipt() {
+    setConfirming(true)
+    await fetch(`/api/public/order/${id}/confirm`, { method: 'POST' })
+    await load()
+    setConfirming(false)
+  }
 
   if (loading) return <div className="text-muted" style={{ padding: '40px', textAlign: 'center' }}>Carregando...</div>
   if (!order) return <div className="text-danger" style={{ padding: '40px', textAlign: 'center' }}>Pedido não encontrado.</div>
+
+  const ds = order.delivery_status || 'recebido'
+  const isPickup = order.fulfillment === 'pickup'
+  const chain = isPickup ? ['recebido', 'pronto_retirada', 'retirado'] : ['recebido', 'confirmado', 'em_separacao', 'saiu_entrega', 'entregue']
+  const curIdx = chain.indexOf(ds)
+  const done = ds === 'entregue' || ds === 'retirado'
+  const canConfirm = ds === 'saiu_entrega' || ds === 'pronto_retirada'
+  const hasDelivery = !!order.fulfillment
 
   return (
     <div className="page" style={{ maxWidth: '480px', marginTop: '32px' }}>
@@ -69,16 +96,48 @@ export default function PublicOrder() {
             {order.fulfillment && <div>{order.fulfillment === 'delivery' ? '🛵 Entrega' : '🏪 Retirada'}</div>}
             {order.address && <div>📍 {order.address}</div>}
             {order.notes && <div>📝 {order.notes}</div>}
+            {order.pay_on_delivery && order.pay_method && (
+              <div>💵 Pagar na {isPickup ? 'retirada' : 'entrega'}: {order.pay_method === 'dinheiro' ? `dinheiro${order.change_for ? ` (troco p/ R$ ${Number(order.change_for).toFixed(2)})` : ''}` : order.pay_method === 'pix' ? 'Pix' : 'cartão'}</div>
+            )}
           </div>
         )}
       </div>
 
-      {order.status === 'pending' && order.pay_on_delivery && (
+      {/* Acompanhamento da entrega */}
+      {hasDelivery && ds !== 'cancelado' && (
+        <div className="card mb-16">
+          <div style={{ fontWeight: 700, marginBottom: 12 }}>{isPickup ? '🏪 Retirada' : '🛵 Entrega'}</div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 0 }}>
+            {chain.map((st, i) => {
+              const reached = i <= curIdx
+              return (
+                <div key={st} className="flex items-center" style={{ gap: 10, padding: '6px 0' }}>
+                  <div style={{ width: 20, height: 20, borderRadius: '50%', flexShrink: 0, background: reached ? 'var(--accent)' : 'var(--border, #ddd)', color: '#fff', fontSize: 12, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                    {reached ? '✓' : ''}
+                  </div>
+                  <span style={{ fontWeight: i === curIdx ? 700 : 400, color: reached ? 'inherit' : 'var(--text-muted)' }}>{DELIVERY_LABEL[st]}</span>
+                </div>
+              )
+            })}
+          </div>
+
+          {canConfirm && (
+            <button className="primary" onClick={confirmReceipt} disabled={confirming} style={{ width: '100%', padding: 14, fontSize: 16, marginTop: 14 }}>
+              {confirming ? 'Confirmando...' : `✅ ${isPickup ? 'Retirei' : 'Recebi'} meu pedido`}
+            </button>
+          )}
+          {done && (
+            <div style={{ textAlign: 'center', marginTop: 12, color: 'var(--accent)', fontWeight: 600 }}>
+              {isPickup ? '🎉 Pedido retirado!' : '🎉 Pedido entregue!'}
+            </div>
+          )}
+        </div>
+      )}
+
+      {order.status === 'pending' && order.pay_on_delivery && !hasDelivery && (
         <div className="card" style={{ textAlign: 'center' }}>
           <div style={{ fontWeight: 700, fontSize: 16, marginBottom: 6 }}>✅ Pedido recebido!</div>
-          <div className="text-muted" style={{ fontSize: 14 }}>
-            Pagamento na {order.fulfillment === 'delivery' ? 'entrega' : 'retirada'}. A loja já foi avisada.
-          </div>
+          <div className="text-muted" style={{ fontSize: 14 }}>Pagamento na entrega. A loja já foi avisada.</div>
         </div>
       )}
 

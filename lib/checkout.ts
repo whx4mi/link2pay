@@ -19,6 +19,8 @@ export interface CheckoutInput {
   address?: string | null
   notes?: string | null
   pay_on_delivery?: boolean
+  pay_method?: 'pix' | 'cartao' | 'dinheiro' | null
+  change_for?: number | null
   source?: string
 }
 
@@ -108,6 +110,8 @@ export async function createStoreOrder(store: Store, input: CheckoutInput): Prom
     address: input.address ?? null,
     notes: input.notes ?? null,
     pay_on_delivery: !!input.pay_on_delivery,
+    pay_method: input.pay_on_delivery ? (input.pay_method ?? null) : null,
+    change_for: input.pay_on_delivery && input.pay_method === 'dinheiro' ? (input.change_for ?? null) : null,
     source: input.source || 'manual',
     created_at: new Date().toISOString(),
   }

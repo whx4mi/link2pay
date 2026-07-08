@@ -46,6 +46,11 @@ export interface Order {
   notes?: string | null
   pay_on_delivery?: boolean
   source?: string
+  delivery_status?: 'recebido' | 'confirmado' | 'em_separacao' | 'saiu_entrega' | 'entregue' | 'pronto_retirada' | 'retirado' | 'cancelado'
+  delivered_at?: string | null
+  delivered_by?: 'cliente' | 'lojista' | null
+  pay_method?: 'pix' | 'cartao' | 'dinheiro' | null
+  change_for?: number | null
   created_at: string
   paid_at?: string
   reminded_at?: string

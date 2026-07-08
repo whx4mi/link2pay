@@ -28,6 +28,8 @@ export async function POST(req: NextRequest) {
     address,
     notes,
     pay_on_delivery,
+    pay_method,
+    change_for,
     open_amount,
   } = body
 
@@ -89,6 +91,18 @@ export async function POST(req: NextRequest) {
   if (onDelivery && !s.pay_on_delivery_enabled) {
     return NextResponse.json({ error: 'Pagamento na entrega não disponível.' }, { status: 403 })
   }
+  let payMethod: 'pix' | 'cartao' | 'dinheiro' | null = null
+  let changeFor: number | null = null
+  if (onDelivery) {
+    if (!['pix', 'cartao', 'dinheiro'].includes(pay_method)) {
+      return NextResponse.json({ error: 'Escolha a forma de pagamento na entrega.' }, { status: 400 })
+    }
+    payMethod = pay_method
+    if (pay_method === 'dinheiro' && change_for != null && change_for !== '') {
+      const cf = Number(change_for)
+      if (Number.isFinite(cf) && cf > 0) changeFor = Math.round(cf * 100) / 100
+    }
+  }
   if (!onDelivery && !s.mp_access_token_enc) {
     return NextResponse.json({ error: 'Loja sem pagamento online configurado.' }, { status: 400 })
   }
@@ -108,6 +122,8 @@ export async function POST(req: NextRequest) {
       address: ful === 'delivery' ? String(address).slice(0, 300) : null,
       notes: notes ? String(notes).slice(0, 500) : null,
       pay_on_delivery: onDelivery,
+      pay_method: payMethod,
+      change_for: changeFor,
       source: open_amount !== undefined && open_amount !== null ? 'open_amount' : 'selfservice',
     })
 

@@ -84,6 +84,7 @@ export default function Dashboard() {
         <div className="nav-links">
           <a href="/dashboard">Dashboard</a>
           <a href="/orders">Pedidos</a>
+          <a href="/dashboard/entregas">Entregas</a>
           <a href="/products">Produtos</a>
           <a href="/settings">Config</a>
           {isAdmin && <a href="/admin" style={{ color: 'var(--accent)', fontWeight: 600 }}>Admin</a>}
