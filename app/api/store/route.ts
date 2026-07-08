@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { supabaseServer } from '@/lib/supabase/server'
 import { supabaseAdmin } from '@/lib/supabase/admin'
+import { getAdminUser } from '@/lib/admin'
 import { encrypt } from '@/lib/crypto'
 import { uniqueSlug, slugify, trialEndISO } from '@/lib/store'
 
@@ -9,13 +10,14 @@ export async function GET() {
   const supabase = supabaseServer()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return NextResponse.json({ error: 'Não autorizado' }, { status: 401 })
-  const admins = (process.env.ADMIN_EMAILS || '').split(',').map(e => e.trim().toLowerCase()).filter(Boolean)
-  const is_admin = !!user.email && admins.includes(user.email.toLowerCase())
+  const admin = await getAdminUser()
+  const is_admin = !!admin
+  const admin_role = admin?.role ?? null
 
   const { data } = await supabase.from('stores').select('*').eq('owner_id', user.id).maybeSingle()
-  if (!data) return NextResponse.json({ store: null, is_admin })
+  if (!data) return NextResponse.json({ store: null, is_admin, admin_role })
   const { mp_access_token_enc, ...safe } = data
-  return NextResponse.json({ store: { ...safe, has_mp_token: !!mp_access_token_enc, is_admin } })
+  return NextResponse.json({ store: { ...safe, has_mp_token: !!mp_access_token_enc, is_admin }, is_admin, admin_role })
 }
 
 // Cria ou atualiza a loja do usuário (criptografa o token MP).

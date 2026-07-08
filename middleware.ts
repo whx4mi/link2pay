@@ -33,13 +33,26 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(new URL('/login', request.url))
   }
 
-  // Área de admin: só emails em ADMIN_EMAILS
+  // Área de admin da plataforma: fonte da verdade é platform_admins
+  // (o usuário lê a própria linha via RLS). ADMIN_EMAILS é só fallback de bootstrap.
   if (pathname.startsWith('/admin')) {
-    const admins = (process.env.ADMIN_EMAILS || '')
-      .split(',')
-      .map(e => e.trim().toLowerCase())
-      .filter(Boolean)
-    if (!user?.email || !admins.includes(user.email.toLowerCase())) {
+    if (!user) {
+      return NextResponse.redirect(new URL('/login', request.url))
+    }
+    const { data: adminRow } = await supabase
+      .from('platform_admins')
+      .select('active')
+      .eq('user_id', user.id)
+      .maybeSingle()
+    let isAdmin = !!adminRow?.active
+    if (!isAdmin && user.email) {
+      const bootstrap = (process.env.ADMIN_EMAILS || '')
+        .split(',')
+        .map(e => e.trim().toLowerCase())
+        .filter(Boolean)
+      isAdmin = bootstrap.includes(user.email.toLowerCase())
+    }
+    if (!isAdmin) {
       return NextResponse.redirect(new URL('/dashboard', request.url))
     }
   }

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getAdminUser } from '@/lib/admin'
+import { getAdminUser, hasRole } from '@/lib/admin'
+import { logAdmin } from '@/lib/adminAudit'
 import { supabaseAdmin } from '@/lib/supabase/admin'
 
 export async function GET() {
@@ -43,6 +44,10 @@ export async function GET() {
 export async function POST(req: NextRequest) {
   const admin = await getAdminUser()
   if (!admin) return NextResponse.json({ error: 'Acesso restrito' }, { status: 403 })
+  // Ações de gestão exigem papel ops+ ('suporte' é somente leitura).
+  if (!hasRole(admin, 'ops')) {
+    return NextResponse.json({ error: 'Seu papel não permite esta ação.' }, { status: 403 })
+  }
 
   const { storeId, action, days, until } = await req.json()
   if (!storeId) return NextResponse.json({ error: 'storeId obrigatório' }, { status: 400 })
@@ -51,14 +56,17 @@ export async function POST(req: NextRequest) {
   switch (action) {
     case 'revoke':
       await db.from('stores').update({ plan: 'free', pro_until: null }).eq('id', storeId)
+      await logAdmin(admin, 'revoke', storeId)
       return NextResponse.json({ ok: true })
 
     case 'suspend':
       await db.from('stores').update({ suspended: true }).eq('id', storeId)
+      await logAdmin(admin, 'suspend', storeId)
       return NextResponse.json({ ok: true })
 
     case 'unsuspend':
       await db.from('stores').update({ suspended: false }).eq('id', storeId)
+      await logAdmin(admin, 'unsuspend', storeId)
       return NextResponse.json({ ok: true })
 
     case 'set_until': {
@@ -66,6 +74,7 @@ export async function POST(req: NextRequest) {
       if (isNaN(d.getTime())) return NextResponse.json({ error: 'Data inválida' }, { status: 400 })
       d.setHours(23, 59, 59, 0)
       await db.from('stores').update({ plan: 'pro', pro_until: d.toISOString() }).eq('id', storeId)
+      await logAdmin(admin, 'set_until', storeId, { until: d.toISOString() })
       return NextResponse.json({ ok: true, pro_until: d.toISOString() })
     }
 
@@ -78,6 +87,7 @@ export async function POST(req: NextRequest) {
         : new Date()
       base.setDate(base.getDate() + n)
       await db.from('stores').update({ plan: 'pro', pro_until: base.toISOString() }).eq('id', storeId)
+      await logAdmin(admin, 'grant', storeId, { days: n, pro_until: base.toISOString() })
       return NextResponse.json({ ok: true, pro_until: base.toISOString() })
     }
   }
