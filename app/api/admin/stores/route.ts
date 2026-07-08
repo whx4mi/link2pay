@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getAdminUser, hasRole } from '@/lib/admin'
 import { logAdmin } from '@/lib/adminAudit'
+import { logSubEvent } from '@/lib/subscription'
 import { supabaseAdmin } from '@/lib/supabase/admin'
 
 export async function GET() {
@@ -57,16 +58,19 @@ export async function POST(req: NextRequest) {
     case 'revoke':
       await db.from('stores').update({ plan: 'free', pro_until: null }).eq('id', storeId)
       await logAdmin(admin, 'revoke', storeId)
+      await logSubEvent(storeId, 'access_revoked', null, { by: admin.email })
       return NextResponse.json({ ok: true })
 
     case 'suspend':
       await db.from('stores').update({ suspended: true }).eq('id', storeId)
       await logAdmin(admin, 'suspend', storeId)
+      await logSubEvent(storeId, 'suspended', null, { by: admin.email })
       return NextResponse.json({ ok: true })
 
     case 'unsuspend':
       await db.from('stores').update({ suspended: false }).eq('id', storeId)
       await logAdmin(admin, 'unsuspend', storeId)
+      await logSubEvent(storeId, 'unsuspended', null, { by: admin.email })
       return NextResponse.json({ ok: true })
 
     case 'set_until': {
@@ -88,6 +92,7 @@ export async function POST(req: NextRequest) {
       base.setDate(base.getDate() + n)
       await db.from('stores').update({ plan: 'pro', pro_until: base.toISOString() }).eq('id', storeId)
       await logAdmin(admin, 'grant', storeId, { days: n, pro_until: base.toISOString() })
+      await logSubEvent(storeId, 'access_granted', null, { by: admin.email, days: n })
       return NextResponse.json({ ok: true, pro_until: base.toISOString() })
     }
   }

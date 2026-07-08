@@ -50,6 +50,13 @@ export async function GET(_req: NextRequest, { params }: { params: { id: string 
     .eq('store_id', id)
     .order('created_at', { ascending: false })
 
+  const { data: subEvents } = await db
+    .from('subscription_events')
+    .select('type, amount, meta, created_at')
+    .eq('store_id', id)
+    .order('created_at', { ascending: false })
+    .limit(40)
+
   const { mp_access_token_enc, ...safe } = store
   return NextResponse.json({
     store: { ...safe, email, has_mp_token: !!mp_access_token_enc },
@@ -57,6 +64,7 @@ export async function GET(_req: NextRequest, { params }: { params: { id: string 
     summary: { count: (orders ?? []).length, paid: paid.length, revenue },
     events: events ?? [],
     notes: notes ?? [],
+    subEvents: subEvents ?? [],
   })
 }
 

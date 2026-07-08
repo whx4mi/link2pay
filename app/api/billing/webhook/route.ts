@@ -3,6 +3,8 @@ import {
   getPayment, getPreapproval, getAuthorizedPayment,
   extendAccess, setSubscriptionId, storeIdBySubscription, verifyWebhookSignature,
 } from '@/lib/billing'
+import { logSubEvent } from '@/lib/subscription'
+import { MONTHLY_PRICE_BRL } from '@/lib/store'
 
 export const dynamic = 'force-dynamic'
 
@@ -31,7 +33,9 @@ export async function POST(req: NextRequest) {
       const p = await getPayment(String(dataId))
       const ref: string = p?.external_reference || ''
       if (p?.status === 'approved' && ref.startsWith('sub:')) {
-        await extendAccess(ref.slice(4))
+        const sid = ref.slice(4)
+        await extendAccess(sid)
+        await logSubEvent(sid, 'payment_avulso', MONTHLY_PRICE_BRL)
       }
     } else if (type === 'subscription_preapproval') {
       const pre = await getPreapproval(String(dataId))
@@ -39,6 +43,7 @@ export async function POST(req: NextRequest) {
       if (storeId && pre?.status === 'authorized') {
         await setSubscriptionId(storeId, String(dataId))
         await extendAccess(storeId)
+        await logSubEvent(storeId, 'subscribed', MONTHLY_PRICE_BRL, { preapproval: String(dataId) })
       }
     } else if (type === 'subscription_authorized_payment') {
       const ap = await getAuthorizedPayment(String(dataId))
@@ -46,7 +51,10 @@ export async function POST(req: NextRequest) {
       const paid = ap?.status === 'processed' && (ap?.payment?.status === 'approved' || ap?.payment?.status === undefined)
       if (preId && paid) {
         const storeId = await storeIdBySubscription(preId)
-        if (storeId) await extendAccess(storeId)
+        if (storeId) {
+          await extendAccess(storeId)
+          await logSubEvent(storeId, 'renewed', MONTHLY_PRICE_BRL)
+        }
       }
     }
     return NextResponse.json({ ok: true })

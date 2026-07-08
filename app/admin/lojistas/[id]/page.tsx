@@ -16,6 +16,7 @@ interface Detail {
   summary: { count: number; paid: number; revenue: number }
   events: { action: string; admin_email: string | null; meta: Record<string, unknown> | null; created_at: string }[]
   notes: { id: string; note: string; admin_id: string; created_at: string }[]
+  subEvents: { type: string; amount: number | null; meta: Record<string, unknown> | null; created_at: string }[]
 }
 
 export default function Ficha() {
@@ -106,6 +107,19 @@ export default function Ficha() {
               ))}
             </div>
 
+            {/* Assinatura */}
+            <div className="card mb-16">
+              <div style={{ fontWeight: 700, marginBottom: 8 }}>Linha do tempo da assinatura</div>
+              {d0.subEvents.length === 0 ? (
+                <div className="text-muted" style={{ fontSize: 13 }}>Nenhum evento.</div>
+              ) : d0.subEvents.map((e, i) => (
+                <div key={i} className="flex justify-between items-center" style={{ padding: '5px 0', fontSize: 13, borderBottom: '1px solid var(--border, #eee)' }}>
+                  <span><SubBadge type={e.type} />{e.amount ? ` · ${brl(Number(e.amount))}` : ''}</span>
+                  <span className="text-muted" style={{ fontSize: 11 }}>{dt(e.created_at)}</span>
+                </div>
+              ))}
+            </div>
+
             {/* Auditoria */}
             <div className="card mb-16">
               <div style={{ fontWeight: 700, marginBottom: 8 }}>Histórico administrativo</div>
@@ -142,6 +156,24 @@ export default function Ficha() {
       </div>
     </>
   )
+}
+
+const SUB_LABEL: Record<string, { t: string; c: string }> = {
+  trial_started: { t: 'Trial iniciado', c: 'pending' },
+  subscribed: { t: 'Assinou', c: 'paid' },
+  renewed: { t: 'Renovou', c: 'paid' },
+  payment_avulso: { t: 'Pagou avulso', c: 'paid' },
+  expired: { t: 'Expirou', c: 'expired' },
+  cancelled: { t: 'Cancelou', c: 'expired' },
+  access_granted: { t: 'Acesso concedido', c: 'paid' },
+  access_revoked: { t: 'Acesso revogado', c: 'expired' },
+  suspended: { t: 'Suspenso', c: 'expired' },
+  unsuspended: { t: 'Reativado', c: 'paid' },
+}
+
+function SubBadge({ type }: { type: string }) {
+  const m = SUB_LABEL[type] || { t: type, c: 'pending' }
+  return <span className={`badge ${m.c}`}>{m.t}</span>
 }
 
 function Row({ k, v }: { k: string; v: string }) {

@@ -37,6 +37,12 @@ export async function GET() {
   const { data: ordersRaw } = await db.from('orders').select('store_id, status, total, created_at, source')
   const orders = ordersRaw ?? []
 
+  const { data: subEvRaw } = await db
+    .from('subscription_events')
+    .select('type, amount, created_at')
+    .gte('created_at', new Date(now - 190 * DAY).toISOString())
+  const subEv = subEvRaw ?? []
+
   // ---- Bloco A: negócio (mensalidades) ----
   const buckets = { assinante: 0, trial: 0, expirada: 0, suspensa: 0 }
   for (const s of stores) buckets[classify(s, now)]++
@@ -97,6 +103,29 @@ export async function GET() {
     open_amount: stores.filter(s => s.open_amount_enabled).length,
   }
 
+  // ---- Fluxo de assinatura (baseado em eventos) ----
+  const CHURN = new Set(['expired', 'cancelled', 'access_revoked'])
+  const inWindow = (iso: string, days: number) => now - new Date(iso).getTime() <= days * DAY
+  const novosAssin30 = subEv.filter(e => e.type === 'subscribed' && inWindow(e.created_at, 30)).length
+  const renov30 = subEv.filter(e => e.type === 'renewed' && inWindow(e.created_at, 30)).length
+  const churn30 = subEv.filter(e => CHURN.has(e.type) && inWindow(e.created_at, 30)).length
+  const churnRate = buckets.assinante + churn30 > 0 ? churn30 / (buckets.assinante + churn30) : null
+
+  // Série dos últimos 6 meses (novos assinantes vs churn), do mais antigo ao atual.
+  const serie: { mes: string; novos: number; churn: number }[] = []
+  const base = new Date(now)
+  for (let i = 5; i >= 0; i--) {
+    const d0 = new Date(base.getFullYear(), base.getMonth() - i, 1)
+    const d1 = new Date(base.getFullYear(), base.getMonth() - i + 1, 1)
+    const ini = d0.getTime(), fim = d1.getTime()
+    const inMes = (iso: string) => { const t = new Date(iso).getTime(); return t >= ini && t < fim }
+    serie.push({
+      mes: d0.toLocaleDateString('pt-BR', { month: 'short', year: '2-digit' }),
+      novos: subEv.filter(e => e.type === 'subscribed' && inMes(e.created_at)).length,
+      churn: subEv.filter(e => CHURN.has(e.type) && inMes(e.created_at)).length,
+    })
+  }
+
   // ---- Operacional ----
   const semToken = stores.filter(s => !s.mp_access_token_enc).map(s => ({ id: s.id, name: s.name }))
 
@@ -112,6 +141,9 @@ export async function GET() {
       gmv, pedidosPagos, ticketMedio, pedidos30, pedidosTotal: orders.length,
       ativas7, ativas30, inativas, totalLojas: stores.length,
       topLojistas, porSegmento, adocao, bySource,
+    },
+    assinatura: {
+      novosAssin30, renov30, churn30, churnRate, serie,
     },
     operacional: {
       semTokenCount: semToken.length, semToken,

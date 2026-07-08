@@ -33,8 +33,8 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(new URL('/login', request.url))
   }
 
-  // Área de admin da plataforma: fonte da verdade é platform_admins
-  // (o usuário lê a própria linha via RLS). ADMIN_EMAILS é só fallback de bootstrap.
+  // Área de admin da plataforma: platform_admins (self-select via RLS) com
+  // ADMIN_EMAILS como fallback de bootstrap.
   if (pathname.startsWith('/admin')) {
     if (!user) {
       return NextResponse.redirect(new URL('/login', request.url))
@@ -71,7 +71,6 @@ export async function middleware(request: NextRequest) {
       return NextResponse.redirect(new URL('/dashboard', request.url))
     }
     // Bloqueio de acesso: trial expirado / assinatura inativa / suspenso.
-    // Enquanto sem acesso, só a tela /assinatura fica disponível.
     if (hasStore && !pathname.startsWith('/assinatura')) {
       const active = !store!.suspended && store!.plan === 'pro'
         && (!store!.pro_until || new Date(store!.pro_until as string) > new Date())

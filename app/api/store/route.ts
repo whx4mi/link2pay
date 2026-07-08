@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { supabaseServer } from '@/lib/supabase/server'
 import { supabaseAdmin } from '@/lib/supabase/admin'
 import { getAdminUser } from '@/lib/admin'
+import { logSubEvent } from '@/lib/subscription'
 import { encrypt } from '@/lib/crypto'
 import { uniqueSlug, slugify, trialEndISO } from '@/lib/store'
 
@@ -98,10 +99,13 @@ export async function POST(req: NextRequest) {
     if (error) return NextResponse.json({ error: error.message }, { status: 400 })
   } else {
     // Nova loja entra com período de teste de 60 dias (acesso completo).
-    const { error } = await supabase
+    const { data: created, error } = await supabase
       .from('stores')
       .insert({ ...fields, plan: 'pro', pro_until: trialEndISO() })
+      .select('id')
+      .single()
     if (error) return NextResponse.json({ error: error.message }, { status: 400 })
+    if (created?.id) await logSubEvent(created.id, 'trial_started')
   }
   return NextResponse.json({ ok: true })
 }

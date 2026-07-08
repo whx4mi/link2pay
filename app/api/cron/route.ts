@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { supabaseAdmin } from '@/lib/supabase/admin'
 import { sendPaymentReminderEmail } from '@/lib/email'
+import { emitExpiredIfNew } from '@/lib/subscription'
 import { Order } from '@/types'
 
 export const dynamic = 'force-dynamic'
@@ -51,5 +52,19 @@ export async function GET(req: NextRequest) {
     }
   }
 
-  return NextResponse.json({ ok: true, expired, reminded })
+  // Varredura de assinatura: registra 'expired' para lojas cujo acesso venceu
+  // (uma vez por ciclo — dedupe pelo último evento).
+  let accessExpired = 0
+  const nowIso = new Date().toISOString()
+  const { data: lapsed } = await db
+    .from('stores')
+    .select('id')
+    .eq('plan', 'pro')
+    .not('pro_until', 'is', null)
+    .lt('pro_until', nowIso)
+  for (const st of lapsed ?? []) {
+    if (await emitExpiredIfNew(st.id as string)) accessExpired++
+  }
+
+  return NextResponse.json({ ok: true, expired, reminded, accessExpired })
 }

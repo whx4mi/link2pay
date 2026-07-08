@@ -25,6 +25,10 @@ interface Metrics {
     adocao: { selfservice: number; pay_on_delivery: number; open_amount: number }
     bySource: Record<string, number>
   }
+  assinatura: {
+    novosAssin30: number; renov30: number; churn30: number; churnRate: number | null
+    serie: { mes: string; novos: number; churn: number }[]
+  }
   operacional: { semTokenCount: number; semToken: { id: string; name: string }[]; suspensas: number }
 }
 
@@ -116,6 +120,36 @@ export default function Admin() {
                   <div className="stat-card"><div className="value">{metrics.negocio.expiradas}</div><div className="label">Sem acesso</div></div>
                   <div className="stat-card"><div className="value">{pct(metrics.negocio.conversao)}</div><div className="label">Conversão trial→pago</div></div>
                   <div className="stat-card"><div className="value">{metrics.negocio.novos30}</div><div className="label">Novos (30d)</div></div>
+                </div>
+
+                {/* Fluxo de assinatura (baseado em eventos) */}
+                <div className="stat-grid mb-16">
+                  <div className="stat-card"><div className="value">{metrics.assinatura.novosAssin30}</div><div className="label">Novos assinantes (30d)</div></div>
+                  <div className="stat-card"><div className="value">{metrics.assinatura.renov30}</div><div className="label">Renovações (30d)</div></div>
+                  <div className="stat-card"><div className="value">{metrics.assinatura.churn30}</div><div className="label">Churn (30d)</div></div>
+                  <div className="stat-card"><div className="value">{pct(metrics.assinatura.churnRate)}</div><div className="label">Taxa de churn</div></div>
+                </div>
+
+                {/* Fluxo 6 meses (mini-barras: novos vs churn) */}
+                <div className="card mb-16">
+                  <div style={{ fontWeight: 700, marginBottom: 10 }}>Assinaturas — últimos 6 meses</div>
+                  <div className="flex" style={{ gap: 14, alignItems: 'flex-end', height: 90 }}>
+                    {(() => {
+                      const max = Math.max(1, ...metrics.assinatura.serie.flatMap(m => [m.novos, m.churn]))
+                      return metrics.assinatura.serie.map((m, i) => (
+                        <div key={i} style={{ flex: 1, textAlign: 'center' }}>
+                          <div className="flex" style={{ gap: 3, alignItems: 'flex-end', justifyContent: 'center', height: 64 }}>
+                            <div title={`novos: ${m.novos}`} style={{ width: 12, height: `${(m.novos / max) * 64}px`, background: 'var(--accent, #00a86b)', borderRadius: 2 }} />
+                            <div title={`churn: ${m.churn}`} style={{ width: 12, height: `${(m.churn / max) * 64}px`, background: '#e0524d', borderRadius: 2 }} />
+                          </div>
+                          <div className="text-muted" style={{ fontSize: 11, marginTop: 4 }}>{m.mes}</div>
+                        </div>
+                      ))
+                    })()}
+                  </div>
+                  <div className="text-muted" style={{ fontSize: 11, marginTop: 8 }}>
+                    <span style={{ color: 'var(--accent, #00a86b)' }}>■</span> novos · <span style={{ color: '#e0524d' }}>■</span> churn
+                  </div>
                 </div>
 
                 {/* Trials vencendo */}
