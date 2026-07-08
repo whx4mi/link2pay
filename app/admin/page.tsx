@@ -83,6 +83,7 @@ export default function Admin() {
       <nav className="nav">
         <div className="nav-logo">Link<span>2</span>Pay <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>admin</span></div>
         <div className="nav-links">
+          <a href="/admin/equipe">Equipe</a>
           <a href="/dashboard">Minha loja</a>
           <button className="secondary" onClick={logout} style={{ padding: '6px 14px' }}>Sair</button>
         </div>
@@ -203,6 +204,15 @@ export default function Admin() {
                 </div>
               </>
             )}
+
+            <div className="card mb-16">
+              <div style={{ fontWeight: 700, marginBottom: 8 }}>Exportar CSV</div>
+              <div className="flex gap-8" style={{ flexWrap: 'wrap' }}>
+                <a className="secondary" href="/api/admin/export?type=lojistas" style={{ padding: '6px 12px', fontSize: 13 }}>Lojistas</a>
+                <a className="secondary" href="/api/admin/export?type=pedidos&days=90" style={{ padding: '6px 12px', fontSize: 13 }}>Pedidos (90d)</a>
+                <a className="secondary" href="/api/admin/export?type=mensalidades&days=180" style={{ padding: '6px 12px', fontSize: 13 }}>Mensalidades (180d)</a>
+              </div>
+            </div>
 
             <h2 style={{ fontSize: '18px', fontWeight: 700, marginBottom: 12 }}>Lojistas ({stores.length})</h2>
             {stores.map(s => {
