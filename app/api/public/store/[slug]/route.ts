@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { supabaseAdmin } from '@/lib/supabase/admin'
 import { isStorePro } from '@/lib/store'
+import { isOpenNow, nextOpenLabel, type BusinessHours } from '@/lib/hours'
 
 // Sempre dinâmico: a vitrine deve refletir o catálogo em tempo real
 // (sem cache de fetch/rota do Next, que serviria dados desatualizados).
@@ -11,7 +12,7 @@ export async function GET(_req: Request, { params }: { params: { slug: string } 
   const db = supabaseAdmin()
   const { data: store } = await db
     .from('stores')
-    .select('id, name, whatsapp, slug, suspended, plan, pro_until, segment, logo_url, cover_url, accent_color, selfservice_enabled, pay_on_delivery_enabled, open_amount_enabled, open_amount_label, mp_access_token_enc')
+    .select('id, name, whatsapp, slug, suspended, plan, pro_until, segment, logo_url, cover_url, accent_color, selfservice_enabled, pay_on_delivery_enabled, open_amount_enabled, open_amount_label, mp_access_token_enc, business_hours')
     .eq('slug', params.slug)
     .maybeSingle()
   if (!store || store.suspended) return NextResponse.json({ error: 'Não encontrado' }, { status: 404 })
@@ -66,6 +67,9 @@ export async function GET(_req: Request, { params }: { params: { slug: string } 
       can_pay_online: !!store.mp_access_token_enc,
       open_amount: pro && !!store.open_amount_enabled,
       open_amount_label: store.open_amount_label || 'Pagar um valor',
+      is_open: isOpenNow(store.business_hours as BusinessHours | null),
+      next_open: nextOpenLabel(store.business_hours as BusinessHours | null),
+      business_hours: store.business_hours ?? null,
     },
     categories: categories ?? [],
     products: productsOut

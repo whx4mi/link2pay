@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { supabaseAdmin } from '@/lib/supabase/admin'
 import { hasAccess, Store } from '@/lib/store'
+import { isOpenNow, type BusinessHours } from '@/lib/hours'
 import { createStoreOrder } from '@/lib/checkout'
 import { sendNewOrderEmail } from '@/lib/email'
 import { OrderItem } from '@/types'
@@ -48,6 +49,9 @@ export async function POST(req: NextRequest) {
   const s = store as Store
   if (!hasAccess(s)) {
     return NextResponse.json({ error: 'Esta loja não está aceitando pedidos no momento.' }, { status: 403 })
+  }
+  if (!isOpenNow((s as unknown as { business_hours?: BusinessHours | null }).business_hours)) {
+    return NextResponse.json({ error: 'A loja está fechada no momento. Tente durante o horário de funcionamento.' }, { status: 403 })
   }
 
   // Monta os itens: ou um valor aberto, ou o carrinho enviado.

@@ -14,6 +14,7 @@ interface VitrineStore {
   logo_url?: string | null; cover_url?: string | null; accent_color?: string | null
   selfservice?: boolean; pay_on_delivery?: boolean; can_pay_online?: boolean
   open_amount?: boolean; open_amount_label?: string
+  is_open?: boolean; next_open?: string | null
 }
 
 // Termos da vitrine por segmento.
@@ -40,6 +41,7 @@ export default function Vitrine() {
   const [loading, setLoading] = useState(true)
   const [q, setQ] = useState('')
   const [cart, setCart] = useState<Record<string, number>>({})
+  const [lastOrder, setLastOrder] = useState<{ id: string; quantity: number }[]>([])
 
   useEffect(() => {
     fetch(`/api/public/store/${slug}`)
@@ -51,9 +53,28 @@ export default function Vitrine() {
       .catch(() => setLoading(false))
   }, [slug])
 
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(`l2p_last_${slug}`)
+      if (raw) setLastOrder(JSON.parse(raw))
+    } catch { /* noop */ }
+  }, [slug])
+
   const accent = store?.accent_color || undefined
   const pageStyle: CSSProperties = { maxWidth: '560px', marginTop: '24px' }
   if (accent) (pageStyle as Record<string, string>)['--accent'] = accent
+
+  function reorder() {
+    const existentes = new Set(products.map(p => p.id))
+    const next: Record<string, number> = {}
+    for (const it of lastOrder) if (existentes.has(it.id)) next[it.id] = it.quantity
+    if (Object.keys(next).length) setCart(next)
+  }
+
+  function finishOrder(id: string) {
+    try { localStorage.setItem(`l2p_last_${slug}`, JSON.stringify(cartItems.map(i => ({ id: i.id, quantity: i.quantity })))) } catch { /* noop */ }
+    router.push(`/p/${id}`)
+  }
 
   function setQty(id: string, qty: number) {
     setCart(c => {
@@ -73,6 +94,7 @@ export default function Vitrine() {
   const cartTotal = cartItems.reduce((a, i) => a + i.unit_price * i.quantity, 0)
 
   const selfservice = !!store?.selfservice
+  const isOpen = store ? store.is_open !== false : true
   const filtered = useMemo(() => {
     const term = q.trim().toLowerCase()
     if (!term) return products
@@ -143,9 +165,20 @@ export default function Vitrine() {
         )}
         <h1 style={{ fontSize: '26px', fontWeight: 700 }}>{store.name}</h1>
         <div className="text-muted" style={{ marginTop: '4px' }}>{selfservice ? 'Faça seu pedido' : vc.catalog}</div>
+        <div style={{ marginTop: 8 }}>
+          {isOpen
+            ? <span className="badge paid">🟢 Aberto agora</span>
+            : <span className="badge expired">🔴 Fechado{store.next_open ? ` · abre ${store.next_open}` : ''}</span>}
+        </div>
       </div>
 
-      {store.open_amount && (
+      {lastOrder.length > 0 && selfservice && isOpen && cartCount === 0 && (
+        <button className="secondary" style={{ width: '100%', padding: '12px', marginBottom: '12px' }} onClick={reorder}>
+          🔄 Pedir de novo (último pedido)
+        </button>
+      )}
+
+      {store.open_amount && isOpen && (
         <button className="secondary" style={{ width: '100%', padding: '12px', marginBottom: '12px' }} onClick={() => setShowOpen(true)}>
           💵 {store.open_amount_label || 'Pagar um valor'}
         </button>
@@ -182,7 +215,16 @@ export default function Vitrine() {
         <span className="text-muted" style={{ fontSize: '12px' }}>feito com Link<span style={{ color: 'var(--accent)' }}>2</span>Pay</span>
       </div>
 
-      {selfservice && cartCount > 0 && !showCheckout && (
+      {selfservice && !isOpen && (
+        <div className="card mb-16" style={{ textAlign: 'center' }}>
+          <div style={{ fontWeight: 600 }}>🔴 Loja fechada no momento</div>
+          <div className="text-muted" style={{ fontSize: 13, marginTop: 4 }}>
+            {store.next_open ? `Voltamos ${store.next_open}.` : 'Volte durante o horário de funcionamento.'} Você pode montar o carrinho, mas o pedido só é enviado com a loja aberta.
+          </div>
+        </div>
+      )}
+
+      {selfservice && isOpen && cartCount > 0 && !showCheckout && (
         <div style={{ position: 'fixed', left: 0, right: 0, bottom: 0, padding: '12px 16px', background: 'var(--card, #14151a)', borderTop: '1px solid var(--border)', boxShadow: '0 -4px 16px rgba(0,0,0,0.3)' }}>
           <div style={{ maxWidth: 560, margin: '0 auto' }}>
             <button className="primary" style={{ width: '100%', padding: '14px', fontSize: '16px' }} onClick={() => setShowCheckout(true)}>
@@ -199,7 +241,7 @@ export default function Vitrine() {
           total={cartTotal}
           store={store}
           onClose={() => setShowCheckout(false)}
-          onDone={(id) => router.push(`/p/${id}`)}
+          onDone={finishOrder}
         />
       )}
 

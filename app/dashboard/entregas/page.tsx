@@ -43,6 +43,21 @@ export default function Entregas() {
     return i >= 0 && i < chain.length - 1 ? chain[i + 1] : null
   }
 
+  function waNotify(o: Order) {
+    const phone = (o.customer_contact || '').replace(/\D/g, '')
+    const link = typeof window !== 'undefined' ? `${window.location.origin}/p/${o.id}` : `/p/${o.id}`
+    const ds = o.delivery_status || 'recebido'
+    const msgs: Record<string, string> = {
+      recebido: 'Recebemos seu pedido! 🧾',
+      confirmado: 'Seu pedido foi confirmado! ✅',
+      em_separacao: 'Estamos separando seu pedido. 📦',
+      saiu_entrega: 'Seu pedido saiu para entrega! 🛵',
+      pronto_retirada: 'Seu pedido está pronto para retirada! 🏪',
+    }
+    const txt = encodeURIComponent(`${msgs[ds] || 'Atualização do seu pedido'}\n\nAcompanhe: ${link}`)
+    return phone ? `https://wa.me/55${phone}?text=${txt}` : `https://wa.me/?text=${txt}`
+  }
+
   // Entregas ativas = tem fulfillment e não está concluída/cancelada.
   const ativas = orders.filter(o =>
     o.fulfillment && !['entregue', 'retirado', 'cancelado'].includes(o.delivery_status || 'recebido'))
@@ -92,6 +107,9 @@ export default function Entregas() {
                       <button className="primary" style={{ padding: '6px 14px', fontSize: 13 }} disabled={busy === o.id} onClick={() => act(o.id, { action: 'advance' })}>
                         {NEXT_LABEL[o.delivery_status || 'recebido'] || `→ ${LABEL[nx]}`}
                       </button>
+                    )}
+                    {o.customer_contact && (
+                      <a className="secondary" href={waNotify(o)} target="_blank" rel="noreferrer" style={{ padding: '6px 12px', fontSize: 13 }}>📱 Avisar cliente</a>
                     )}
                     <button className="secondary" style={{ padding: '6px 12px', fontSize: 13 }} disabled={busy === o.id} onClick={() => { if (confirm('Cancelar esta entrega?')) act(o.id, { status: 'cancelado' }) }}>Cancelar</button>
                   </div>

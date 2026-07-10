@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
+import { DIAS, type BusinessHours, type Faixa } from '@/lib/hours'
 
 // Normaliza igual ao slugify do servidor, para o preview ao vivo.
 function normalizeSlug(s: string): string {
@@ -30,6 +31,7 @@ export default function Settings() {
   const [payOnDelivery, setPayOnDelivery] = useState(true)
   const [openAmount, setOpenAmount] = useState(false)
   const [openAmountLabel, setOpenAmountLabel] = useState('')
+  const [hours, setHours] = useState<BusinessHours>({})
   const [uploading, setUploading] = useState('')
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -55,6 +57,7 @@ export default function Settings() {
           setPayOnDelivery(d.store.pay_on_delivery_enabled ?? true)
           setOpenAmount(d.store.open_amount_enabled ?? false)
           setOpenAmountLabel(d.store.open_amount_label || '')
+          setHours((d.store.business_hours as BusinessHours) || {})
         }
         setLoading(false)
       })
@@ -82,6 +85,20 @@ export default function Settings() {
     router.push('/login')
   }
 
+  function setFaixa(dia: string, i: number, campo: keyof Faixa, val: string) {
+    setHours(prev => {
+      const arr = [...(prev[dia] || [])]
+      arr[i] = { ...arr[i], [campo]: val }
+      return { ...prev, [dia]: arr }
+    })
+  }
+  function addFaixa(dia: string) {
+    setHours(prev => ({ ...prev, [dia]: [...(prev[dia] || []), { open: '18:00', close: '23:00' }] }))
+  }
+  function rmFaixa(dia: string, i: number) {
+    setHours(prev => ({ ...prev, [dia]: (prev[dia] || []).filter((_, j) => j !== i) }))
+  }
+
   async function save() {
     if (!name) { setError('O nome da loja é obrigatório.'); return }
     setSaving(true)
@@ -95,6 +112,7 @@ export default function Settings() {
       pay_on_delivery_enabled: payOnDelivery,
       open_amount_enabled: openAmount,
       open_amount_label: openAmountLabel,
+      business_hours: hours,
     }
     if (mpToken) body.mp_access_token = mpToken
     if (slug.trim()) body.slug = slug
@@ -261,6 +279,31 @@ export default function Settings() {
                   <input value={openAmountLabel} onChange={e => setOpenAmountLabel(e.target.value)} placeholder="Pagar um valor" />
                 </div>
               )}
+            </div>
+
+            <div className="card mb-16">
+              <div style={{ fontWeight: 600, marginBottom: '4px' }}>Horário de funcionamento</div>
+              <div className="text-muted" style={{ fontSize: '13px', marginBottom: '12px' }}>
+                Defina os dias e horários. Fora deles, a vitrine mostra &quot;fechado&quot; e não aceita pedidos. Deixe um dia sem faixa = fechado.
+              </div>
+              {DIAS.map(dia => (
+                <div key={dia.key} style={{ padding: '8px 0', borderBottom: '1px solid var(--border, #eee)' }}>
+                  <div className="flex justify-between items-center">
+                    <span style={{ fontWeight: 500, fontSize: 14 }}>{dia.label}</span>
+                    <button className="secondary" style={{ padding: '4px 10px', fontSize: 12 }} onClick={() => addFaixa(dia.key)}>+ faixa</button>
+                  </div>
+                  {(hours[dia.key] || []).length === 0 ? (
+                    <div className="text-muted" style={{ fontSize: 12, marginTop: 4 }}>Fechado</div>
+                  ) : (hours[dia.key] || []).map((f, i) => (
+                    <div key={i} className="flex items-center" style={{ gap: 6, marginTop: 6 }}>
+                      <input type="time" value={f.open} onChange={e => setFaixa(dia.key, i, 'open', e.target.value)} style={{ width: 'auto', padding: '4px 8px' }} />
+                      <span className="text-muted">às</span>
+                      <input type="time" value={f.close} onChange={e => setFaixa(dia.key, i, 'close', e.target.value)} style={{ width: 'auto', padding: '4px 8px' }} />
+                      <button className="danger" style={{ padding: '4px 8px', fontSize: 12 }} onClick={() => rmFaixa(dia.key, i)}>✕</button>
+                    </div>
+                  ))}
+                </div>
+              ))}
             </div>
 
             <div className="card mb-24">

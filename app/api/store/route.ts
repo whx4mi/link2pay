@@ -32,6 +32,7 @@ export async function POST(req: NextRequest) {
     name, whatsapp, notify_email, mp_access_token, slug,
     segment, logo_url, cover_url, accent_color,
     selfservice_enabled, pay_on_delivery_enabled, open_amount_enabled, open_amount_label,
+    business_hours,
   } = body
   if (!name) return NextResponse.json({ error: 'Nome da loja é obrigatório' }, { status: 400 })
 
@@ -65,6 +66,9 @@ export async function POST(req: NextRequest) {
   if (open_amount_enabled !== undefined) fields.open_amount_enabled = !!open_amount_enabled
   if (open_amount_label !== undefined) {
     fields.open_amount_label = open_amount_label ? String(open_amount_label).slice(0, 60) : null
+  }
+  if (business_hours !== undefined) {
+    fields.business_hours = business_hours && typeof business_hours === 'object' ? business_hours : null
   }
 
   const { data: existing } = await supabase
