@@ -97,10 +97,12 @@
 - [ ] Logado como **lojista comum**: link Admin **não** aparece; `/admin` e `/api/admin/*` dão 403.
 - [ ] `/admin`: listar lojas, mudar plano, **suspender** e reativar uma loja.
 - [ ] Loja suspensa perde acesso (mesmo com `pro_until` futuro).
+- [ ] Admin removido (`active=false`) continua bloqueado mesmo se o email ainda estiver em `ADMIN_EMAILS`.
 
 ### 13. Cron
-- [ ] Chamar `/api/cron?key=CRON_SECRET` → expira pedidos vencidos e dispara lembretes.
-- [ ] Chamar com key errada → recusa.
+- [ ] Chamar `/api/cron` com `Authorization: Bearer CRON_SECRET` → expira pedidos vencidos e dispara lembretes.
+- [ ] Chamar sem `CRON_SECRET` configurado → `503`, sem consultar ou alterar dados.
+- [ ] Chamar sem header ou com segredo errado → `401`.
 
 ### 14. Global / bordas
 - [ ] Rodapé "Techvel Consulting" presente nas páginas da plataforma.

@@ -121,14 +121,18 @@ export default function Entregas() {
               <>
                 <h2 style={{ fontSize: 16, fontWeight: 700, margin: '24px 0 12px' }}>Concluídas ({concluidas.length})</h2>
                 {concluidas.slice(0, 20).map(o => (
-                  <div key={o.id} className="flex justify-between items-center" style={{ padding: '8px 0', borderBottom: '1px solid var(--border, #eee)' }}>
+                  <div key={o.id} className="flex justify-between items-center" style={{ padding: '8px 0', borderBottom: '1px solid var(--border, #eee)', gap: 12 }}>
                     <div>
                       <div style={{ fontWeight: 500 }}>{o.customer_name} · {brl(Number(o.total))}</div>
                       <div className="text-muted" style={{ fontSize: 11 }}>
                         {LABEL[o.delivery_status || '']}{o.delivered_at ? ` · ${new Date(o.delivered_at).toLocaleString('pt-BR')}` : ''}{o.delivered_by ? ` · por ${o.delivered_by}` : ''}
                       </div>
                     </div>
-                    <span className="badge paid">✓</span>
+                    {o.pay_on_delivery && o.status === 'pending' ? (
+                      <button className="primary" style={{ padding: '6px 12px', fontSize: 12 }} disabled={busy === o.id} onClick={() => act(o.id, { action: 'settle_payment' })}>
+                        Registrar pagamento
+                      </button>
+                    ) : <span className="badge paid">✓</span>}
                   </div>
                 ))}
               </>

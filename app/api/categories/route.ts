@@ -1,12 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { supabaseServer } from '@/lib/supabase/server'
-import { getCurrentStore, isStorePro } from '@/lib/store'
+import { getCurrentStore, hasAccess } from '@/lib/store'
 
 // Lista categorias da loja do usuário (RLS), ordenadas.
 export async function GET() {
+  const store = await getCurrentStore()
+  if (!store) return NextResponse.json({ error: 'Não autorizado' }, { status: 401 })
+  if (!hasAccess(store)) return NextResponse.json({ error: 'Acesso da loja inativo' }, { status: 403 })
   const supabase = supabaseServer()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return NextResponse.json({ error: 'Não autorizado' }, { status: 401 })
   const { data } = await supabase
     .from('categories')
     .select('*')
@@ -19,7 +20,7 @@ export async function GET() {
 export async function POST(req: NextRequest) {
   const store = await getCurrentStore()
   if (!store) return NextResponse.json({ error: 'Não autorizado' }, { status: 401 })
-  if (!isStorePro(store)) {
+  if (!hasAccess(store)) {
     return NextResponse.json({ error: 'Categorias são um recurso do plano Pro.' }, { status: 403 })
   }
 

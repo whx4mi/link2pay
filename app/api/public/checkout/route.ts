@@ -1,17 +1,29 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { createHash } from 'node:crypto'
 import { supabaseAdmin } from '@/lib/supabase/admin'
 import { hasAccess, Store } from '@/lib/store'
 import { isOpenNow, type BusinessHours } from '@/lib/hours'
 import { createStoreOrder } from '@/lib/checkout'
 import { sendNewOrderEmail } from '@/lib/email'
+import {
+  parseRequestedCatalogItems,
+  PublicCheckoutValidationError,
+  resolveCatalogItems,
+} from '@/lib/publicCheckout'
 import { OrderItem } from '@/types'
 
 export const dynamic = 'force-dynamic'
 
 // Limites de sanidade para um endpoint público (sem login).
-const MAX_ITEMS = 100
-const MAX_QTY = 999
 const MAX_TOTAL = 100000
+const MAX_CHECKOUTS_PER_CLIENT_MINUTE = 30
+const MAX_CHECKOUTS_PER_STORE_MINUTE = 120
+
+function clientRateLimitKey(req: NextRequest): string {
+  const forwarded = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim()
+  const address = forwarded || req.headers.get('x-real-ip')?.trim() || 'unknown'
+  return createHash('sha256').update(address.slice(0, 128)).digest('hex')
+}
 
 // Checkout público da vitrine: o cliente final monta o pedido e paga.
 // Usado pelo carrinho self-service e pelo "pagar um valor" (valor aberto).
@@ -23,7 +35,6 @@ export async function POST(req: NextRequest) {
     slug,
     customer_name,
     customer_contact,
-    customer_email,
     items,
     fulfillment,
     address,
@@ -39,7 +50,8 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Informe seu nome.' }, { status: 400 })
   }
 
-  const { data: store } = await supabaseAdmin()
+  const db = supabaseAdmin()
+  const { data: store } = await db
     .from('stores')
     .select('*')
     .eq('slug', slug)
@@ -52,6 +64,25 @@ export async function POST(req: NextRequest) {
   }
   if (!isOpenNow((s as unknown as { business_hours?: BusinessHours | null }).business_hours)) {
     return NextResponse.json({ error: 'A loja está fechada no momento. Tente durante o horário de funcionamento.' }, { status: 403 })
+  }
+
+  // Limite distribuído e atômico: protege tanto pedidos de catálogo quanto
+  // valor aberto antes de criar preferência, pedido ou e-mail.
+  const { data: allowed, error: rateLimitError } = await db.rpc('claim_public_checkout', {
+    p_store_id: s.id,
+    p_client_key: clientRateLimitKey(req),
+    p_store_limit: MAX_CHECKOUTS_PER_STORE_MINUTE,
+    p_client_limit: MAX_CHECKOUTS_PER_CLIENT_MINUTE,
+  })
+  if (rateLimitError) {
+    console.error('[Checkout] rate limiter indisponível', rateLimitError)
+    return NextResponse.json({ error: 'Checkout temporariamente indisponível.' }, { status: 503 })
+  }
+  if (!allowed) {
+    return NextResponse.json(
+      { error: 'Muitas tentativas. Aguarde um minuto e tente novamente.' },
+      { status: 429, headers: { 'Retry-After': '60' } }
+    )
   }
 
   // Monta os itens: ou um valor aberto, ou o carrinho enviado.
@@ -69,21 +100,23 @@ export async function POST(req: NextRequest) {
     if (!s.selfservice_enabled) {
       return NextResponse.json({ error: 'Pedidos online não estão habilitados nesta loja.' }, { status: 403 })
     }
-    if (!Array.isArray(items) || items.length === 0) {
-      return NextResponse.json({ error: 'Seu carrinho está vazio.' }, { status: 400 })
-    }
-    if (items.length > MAX_ITEMS) {
-      return NextResponse.json({ error: 'Pedido muito grande.' }, { status: 400 })
-    }
-    normItems = items.map((i: { name?: string; quantity?: number; unit_price?: number }) => {
-      const quantity = Math.floor(Number(i.quantity))
-      const unit_price = Number(i.unit_price)
-      if (!i.name || !Number.isFinite(quantity) || quantity <= 0 || quantity > MAX_QTY ||
-          !Number.isFinite(unit_price) || unit_price < 0) {
-        throw new Error('item-invalido')
+    try {
+      const requested = parseRequestedCatalogItems(items)
+      const { data: products, error } = await db
+        .from('products')
+        .select('id, name, price, active, sold_out')
+        .eq('store_id', s.id)
+        .eq('active', true)
+        .in('id', requested.map(item => item.id))
+      if (error) throw error
+      normItems = resolveCatalogItems(requested, products ?? []) as OrderItem[]
+    } catch (error) {
+      if (error instanceof PublicCheckoutValidationError) {
+        return NextResponse.json({ error: error.message }, { status: 400 })
       }
-      return { name: String(i.name).slice(0, 120), quantity, unit_price }
-    }) as OrderItem[]
+      console.error('[Checkout] falha ao resolver catálogo', error)
+      return NextResponse.json({ error: 'Não foi possível validar o carrinho.' }, { status: 503 })
+    }
   }
 
   const total = normItems.reduce((a, i) => a + i.unit_price * i.quantity, 0)
@@ -120,7 +153,6 @@ export async function POST(req: NextRequest) {
     const order = await createStoreOrder(s, {
       customer_name: String(customer_name).slice(0, 120),
       customer_contact: customer_contact ? String(customer_contact).slice(0, 60) : undefined,
-      customer_email: customer_email ? String(customer_email).slice(0, 120) : undefined,
       items: normItems,
       fulfillment: ful,
       address: ful === 'delivery' ? String(address).slice(0, 300) : null,
@@ -146,9 +178,6 @@ export async function POST(req: NextRequest) {
       pay_on_delivery: order.pay_on_delivery,
     })
   } catch (err) {
-    if (err instanceof Error && err.message === 'item-invalido') {
-      return NextResponse.json({ error: 'Itens inválidos no pedido.' }, { status: 400 })
-    }
     console.error('[Checkout público]', err)
     return NextResponse.json({ error: 'Não foi possível criar o pedido. Tente novamente.' }, { status: 500 })
   }

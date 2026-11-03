@@ -8,7 +8,8 @@
 | `SUPABASE_SERVICE_ROLE_KEY` | service_role do dashboard Supabase |
 | `NEXT_PUBLIC_SUPABASE_URL` | `https://kiljjvheasxinbzlguyd.supabase.co` |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | `sb_publishable_HPIruJ4gQ_RRVF7ihoh5Fw_t8Aoxnn0` |
-| `ENCRYPTION_KEY` | `Ss0ECT6i+wfRXeG7P99UPFDApRwQuCJwNNgiYLayq70=` |
+| `ENCRYPTION_KEY` | Gere uma chave exclusiva: `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"` |
+| `ENCRYPTION_KEY_PREVIOUS` | Somente durante rotação; remova após recriptografar todos os tokens |
 | `RESEND_API_KEY` | API key do Resend (opcional, p/ email) |
 | `CRON_SECRET` | Segredo do cron (`/api/cron`) — lembrete/expiração |
 | `ADMIN_EMAILS` | Emails (separados por vírgula) com acesso ao `/admin` |
@@ -16,7 +17,8 @@
 
 > **Cron (lembrete/expiração):** o plano free do Vercel não permite Cron Jobs, então não há agendamento no `vercel.json`. O endpoint `/api/cron` continua existindo e protegido por `CRON_SECRET`. Para rodar automaticamente, use um agendador externo gratuito (ex.: cron-job.org) chamando uma vez por dia:
 >
-> `https://link2pay.vercel.app/api/cron?key=SEU_CRON_SECRET`
+> Envie `GET https://link2pay.vercel.app/api/cron` com o header
+> `Authorization: Bearer SEU_CRON_SECRET`. A rota falha fechada se o segredo não estiver configurado.
 >
 > (No plano Pro do Vercel dá pra voltar a usar `crons` no `vercel.json`.)
 
@@ -47,7 +49,9 @@ git push
 Adicione/atualize as variáveis acima no Vercel **antes** do deploy. Depois é só `git push` pra redeploy.
 
 ## Painel de administração (`/admin`)
-Quem estiver em `ADMIN_EMAILS` (e logado) acessa `/admin`, que lista os lojistas, emails, plano,
+`ADMIN_EMAILS` serve apenas para criar o primeiro owner quando ainda não existe linha em
+`platform_admins`. Depois do seed, remova a variável do ambiente. Uma linha inativa sempre
+revoga o acesso, mesmo que o email ainda apareça no fallback. O `/admin` lista lojistas, emails, plano,
 **tempo restante de Pro**, nº de pedidos e receita processada. Botões para **ativar/estender Pro
 (+30d / +90d)** ou **tornar Free** — a forma recomendada de gerir os contratos.
 
@@ -74,6 +78,33 @@ Modelo: **teste grátis de 60 dias** (toda loja nova) → depois **cobrança rec
 **Teste:** use [usuários de teste do MP](https://www.mercadopago.com.br/developers/pt/docs/subscriptions/additional-content/your-integrations/test/accounts) (um vendedor de teste pra `PLATFORM_MP_ACCESS_TOKEN` e um comprador de teste pra pagar). Pagamentos de teste não disparam webhook real — use o **Simulador** do painel de Webhooks.
 
 > O antigo limite de 10 links/mês do Free foi **substituído** por este modelo: durante o teste/assinatura ativa, tudo é liberado; expirado, bloqueia.
+
+## Migração de segurança (obrigatória antes do deploy)
+
+Execute `scripts/migrations/012-security-hardening.sql` no SQL Editor do Supabase. Ela instala:
+
+- idempotência transacional para webhooks de cobrança;
+- limite distribuído por cliente e por loja no checkout público.
+
+Sem a função de limite instalada, o checkout falha com `503` em vez de operar sem proteção.
+
+### Rotação da chave de criptografia
+
+A chave anteriormente publicada deve ser tratada como comprometida. Para preservar os tokens
+Mercado Pago já armazenados:
+
+1. gere uma nova `ENCRYPTION_KEY` com o comando da tabela;
+2. configure a chave antiga temporariamente em `ENCRYPTION_KEY_PREVIOUS`;
+3. faça deploy do suporte de rotação;
+4. rode primeiro `node scripts/rotate-encryption-key.js --dry-run` e depois
+   `node scripts/rotate-encryption-key.js` com `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`,
+   `ENCRYPTION_KEY` e `ENCRYPTION_KEY_PREVIOUS` no ambiente;
+5. valide checkout e webhook de venda;
+6. remova `ENCRYPTION_KEY_PREVIOUS` e revogue/reemita tokens de lojistas se houver dúvida sobre
+   acesso à chave ou aos ciphertexts.
+
+Reescrever o histórico Git é defesa adicional e deve ser coordenado separadamente; a rotação da
+chave é obrigatória mesmo que o histórico seja limpo.
 
 ## Pendência conhecida (Fase 3)
 A página `/orders/[id]` (para onde o cliente volta após pagar) está atrás de login — o cliente

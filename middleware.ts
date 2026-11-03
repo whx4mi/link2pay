@@ -1,5 +1,6 @@
 import { createServerClient, type CookieOptions } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
+import { isAdminAuthorized } from '@/lib/accessPolicy'
 
 const PROTECTED = ['/dashboard', '/orders', '/new-order', '/onboarding', '/products', '/settings', '/admin', '/assinatura']
 
@@ -39,19 +40,19 @@ export async function middleware(request: NextRequest) {
     if (!user) {
       return NextResponse.redirect(new URL('/login', request.url))
     }
-    const { data: adminRow } = await supabase
+    const { data: adminRow, error: adminError } = await supabase
       .from('platform_admins')
       .select('active')
       .eq('user_id', user.id)
       .maybeSingle()
-    let isAdmin = !!adminRow?.active
-    if (!isAdmin && user.email) {
-      const bootstrap = (process.env.ADMIN_EMAILS || '')
-        .split(',')
-        .map(e => e.trim().toLowerCase())
-        .filter(Boolean)
-      isAdmin = bootstrap.includes(user.email.toLowerCase())
+    if (adminError) {
+      return NextResponse.redirect(new URL('/dashboard', request.url))
     }
+    const bootstrap = (process.env.ADMIN_EMAILS || '')
+      .split(',')
+      .map(e => e.trim().toLowerCase())
+      .filter(Boolean)
+    const isAdmin = isAdminAuthorized(adminRow, user.email, bootstrap)
     if (!isAdmin) {
       return NextResponse.redirect(new URL('/dashboard', request.url))
     }

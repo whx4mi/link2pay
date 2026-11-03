@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { supabaseServer } from '@/lib/supabase/server'
-import { getCurrentStore, isStorePro } from '@/lib/store'
+import { getCurrentStore, hasAccess } from '@/lib/store'
 
 // Edita uma categoria (nome / ordenação). RLS garante posse. Recurso Pro.
 export async function PATCH(req: NextRequest, { params }: { params: { id: string } }) {
   const store = await getCurrentStore()
   if (!store) return NextResponse.json({ error: 'Não autorizado' }, { status: 401 })
-  if (!isStorePro(store)) {
+  if (!hasAccess(store)) {
     return NextResponse.json({ error: 'Categorias são um recurso do plano Pro.' }, { status: 403 })
   }
 
@@ -30,9 +30,10 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
 
 // Remove a categoria. Produtos ligados ficam sem categoria (ON DELETE SET NULL).
 export async function DELETE(_req: NextRequest, { params }: { params: { id: string } }) {
+  const store = await getCurrentStore()
+  if (!store) return NextResponse.json({ error: 'Não autorizado' }, { status: 401 })
+  if (!hasAccess(store)) return NextResponse.json({ error: 'Acesso da loja inativo' }, { status: 403 })
   const supabase = supabaseServer()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return NextResponse.json({ error: 'Não autorizado' }, { status: 401 })
   const { error } = await supabase.from('categories').delete().eq('id', params.id)
   if (error) return NextResponse.json({ error: error.message }, { status: 400 })
   return NextResponse.json({ ok: true })

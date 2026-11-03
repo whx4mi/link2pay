@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { supabaseAdmin } from '@/lib/supabase/admin'
-import { getCurrentStore, isStorePro } from '@/lib/store'
+import { getCurrentStore, hasAccess } from '@/lib/store'
 
 const MAX_BYTES = 3 * 1024 * 1024
 const EXT: Record<string, string> = {
@@ -13,7 +13,7 @@ const EXT: Record<string, string> = {
 export async function POST(req: NextRequest) {
   const store = await getCurrentStore()
   if (!store) return NextResponse.json({ error: 'Não autorizado' }, { status: 401 })
-  if (!isStorePro(store)) {
+  if (!hasAccess(store)) {
     return NextResponse.json({ error: 'Fotos de produto são um recurso do plano Pro.' }, { status: 403 })
   }
 

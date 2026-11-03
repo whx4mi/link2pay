@@ -1,4 +1,5 @@
 import { supabaseAdmin } from '@/lib/supabase/admin'
+import { shouldSettlePayOnDelivery } from '@/lib/orderPolicy'
 import type { Order } from '@/types'
 
 export type DeliveryStatus = NonNullable<Order['delivery_status']>
@@ -59,7 +60,7 @@ export async function setDeliveryStatus(
     patch.delivered_at = new Date().toISOString()
     patch.delivered_by = by
     // Fecha o ciclo financeiro do "pague na entrega".
-    if (order.pay_on_delivery && order.status === 'pending') {
+    if (shouldSettlePayOnDelivery(by, true, order.pay_on_delivery, order.status)) {
       patch.status = 'paid'
       patch.paid_at = new Date().toISOString()
     }
@@ -69,5 +70,25 @@ export async function setDeliveryStatus(
   if (error) { console.error('[setDeliveryStatus]', error); return null }
   await logOrderEvent(order.id, status, by)
   if (patch.status === 'paid') await logOrderEvent(order.id, 'pago_na_entrega', by)
+  return (data ?? null) as Order | null
+}
+
+// Liquidação financeira separada para o caso em que o cliente confirmou o
+// recebimento antes do lojista registrar a cobrança na entrega.
+export async function settlePayOnDelivery(order: Order): Promise<Order | null> {
+  if (!order.pay_on_delivery || order.status !== 'pending' || !order.delivery_status || !isTerminal(order.delivery_status)) {
+    return null
+  }
+  const paidAt = new Date().toISOString()
+  const { data, error } = await supabaseAdmin()
+    .from('orders')
+    .update({ status: 'paid', paid_at: paidAt })
+    .eq('id', order.id)
+    .eq('status', 'pending')
+    .eq('pay_on_delivery', true)
+    .select('*')
+    .maybeSingle()
+  if (error) { console.error('[settlePayOnDelivery]', error); return null }
+  if (data) await logOrderEvent(order.id, 'pago_na_entrega', 'lojista')
   return (data ?? null) as Order | null
 }

@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { supabaseServer } from '@/lib/supabase/server'
-import { getCurrentStore, isStorePro } from '@/lib/store'
+import { getCurrentStore, hasAccess, isStorePro } from '@/lib/store'
 
 // Edita um produto. Campos ricos só no plano Pro. RLS garante posse.
 export async function PATCH(req: NextRequest, { params }: { params: { id: string } }) {
   const store = await getCurrentStore()
   if (!store) return NextResponse.json({ error: 'Não autorizado' }, { status: 401 })
+  if (!hasAccess(store)) return NextResponse.json({ error: 'Acesso da loja inativo' }, { status: 403 })
 
   const body = await req.json()
   const patch: Record<string, unknown> = {}
@@ -45,9 +46,10 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
 
 // Remove (desativa) um produto. RLS garante que é da loja do usuário.
 export async function DELETE(_req: NextRequest, { params }: { params: { id: string } }) {
+  const store = await getCurrentStore()
+  if (!store) return NextResponse.json({ error: 'Não autorizado' }, { status: 401 })
+  if (!hasAccess(store)) return NextResponse.json({ error: 'Acesso da loja inativo' }, { status: 403 })
   const supabase = supabaseServer()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return NextResponse.json({ error: 'Não autorizado' }, { status: 401 })
 
   const { error } = await supabase
     .from('products')

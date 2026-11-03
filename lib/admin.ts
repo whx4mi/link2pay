@@ -1,5 +1,6 @@
 import { supabaseServer } from '@/lib/supabase/server'
 import { supabaseAdmin } from '@/lib/supabase/admin'
+import { isAdminAuthorized } from '@/lib/accessPolicy'
 
 export type AdminRole = 'owner' | 'ops' | 'suporte'
 
@@ -28,19 +29,25 @@ export async function getAdminUser(): Promise<AdminUser | null> {
   if (!user) return null
 
   const db = supabaseAdmin()
-  const { data: row } = await db
+  const { data: row, error } = await db
     .from('platform_admins')
     .select('role, active')
     .eq('user_id', user.id)
     .maybeSingle()
 
-  if (row && row.active) {
+  if (error) {
+    console.error('[admin] falha ao consultar autorização', error)
+    return null
+  }
+
+  if (row?.active) {
     return { id: user.id, email: user.email ?? null, role: row.role as AdminRole }
   }
 
-  // Fallback de bootstrap por e-mail.
-  if (user.email && bootstrapEmails().includes(user.email.toLowerCase())) {
-    return { id: user.id, email: user.email, role: 'owner' }
+  // Fallback somente quando ainda não existe uma linha persistida. Uma linha
+  // inativa é revogação explícita e nunca pode voltar pelo ADMIN_EMAILS.
+  if (isAdminAuthorized(row, user.email, bootstrapEmails())) {
+    return { id: user.id, email: user.email ?? null, role: 'owner' }
   }
 
   return null

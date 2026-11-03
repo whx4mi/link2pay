@@ -1,11 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { supabaseServer } from '@/lib/supabase/server'
+import { getCurrentStore, hasAccess } from '@/lib/store'
 
 // Lista/detalhe de pedidos do lojista logado. RLS garante isolamento por loja.
 export async function GET(req: NextRequest) {
+  const store = await getCurrentStore()
+  if (!store) return NextResponse.json({ error: 'Não autorizado' }, { status: 401 })
+  if (!hasAccess(store)) return NextResponse.json({ error: 'Acesso da loja inativo' }, { status: 403 })
   const supabase = supabaseServer()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return NextResponse.json({ error: 'Não autorizado' }, { status: 401 })
 
   const { searchParams } = new URL(req.url)
   const id = searchParams.get('id')

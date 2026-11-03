@@ -1,13 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getAdminUser } from '@/lib/admin'
 import { supabaseAdmin } from '@/lib/supabase/admin'
+import { encodeCsvCell } from '@/lib/outputEncoding'
 
 export const dynamic = 'force-dynamic'
 
 // Escapa um campo para CSV (aspas, vírgula, quebra de linha).
 function cell(v: unknown): string {
-  const s = v == null ? '' : String(v)
-  return /[",\n;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
+  return encodeCsvCell(v)
 }
 function toCsv(rows: (unknown[])[]): string {
   return '﻿' + rows.map(r => r.map(cell).join(';')).join('\r\n')

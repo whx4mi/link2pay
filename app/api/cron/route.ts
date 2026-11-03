@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { supabaseAdmin } from '@/lib/supabase/admin'
 import { sendPaymentReminderEmail } from '@/lib/email'
 import { emitExpiredIfNew } from '@/lib/subscription'
+import { hasValidBearerSecret } from '@/lib/serverSecrets'
 import { Order } from '@/types'
 
 export const dynamic = 'force-dynamic'
@@ -10,8 +11,10 @@ export const dynamic = 'force-dynamic'
 export async function GET(req: NextRequest) {
   const secret = process.env.CRON_SECRET
   const auth = req.headers.get('authorization')
-  const key = new URL(req.url).searchParams.get('key')
-  if (secret && auth !== `Bearer ${secret}` && key !== secret) {
+  if (!secret) {
+    return NextResponse.json({ error: 'CRON_SECRET não configurado' }, { status: 503 })
+  }
+  if (!hasValidBearerSecret(secret, auth)) {
     return NextResponse.json({ error: 'Não autorizado' }, { status: 401 })
   }
 

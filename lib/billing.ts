@@ -83,6 +83,32 @@ export const getPayment = (id: string) => mp(`/v1/payments/${id}`)
 export const getPreapproval = (id: string) => mp(`/preapproval/${id}`)
 export const getAuthorizedPayment = (id: string) => mp(`/authorized_payments/${id}`)
 
+export type BillingEventType = 'subscribed' | 'renewed' | 'payment_avulso'
+
+// Idempotência e mutações ocorrem dentro de uma única transação no banco.
+// Retorna false quando o provedor repete um evento já aplicado.
+export async function applyBillingWebhookEvent(input: {
+  eventKey: string
+  storeId: string
+  eventType: BillingEventType
+  subscriptionId?: string | null
+  days?: number
+  amount: number
+  meta?: Record<string, unknown>
+}): Promise<boolean> {
+  const { data, error } = await supabaseAdmin().rpc('apply_billing_webhook_event', {
+    p_event_key: input.eventKey,
+    p_store_id: input.storeId,
+    p_event_type: input.eventType,
+    p_subscription_id: input.subscriptionId ?? null,
+    p_days: input.days ?? 31,
+    p_amount: input.amount,
+    p_meta: input.meta ?? {},
+  })
+  if (error) throw error
+  return data === true
+}
+
 // Estende o acesso da loja (renova a mensalidade). Não mexe em suspensão (ação do admin).
 export async function extendAccess(storeId: string, days = 31) {
   const db = supabaseAdmin()

@@ -1,5 +1,6 @@
 import { supabaseServer } from '@/lib/supabase/server'
 import { supabaseAdmin } from '@/lib/supabase/admin'
+import { hasOperationalAccess } from '@/lib/accessPolicy'
 
 export interface Store {
   id: string
@@ -51,8 +52,7 @@ export function isStorePro(store: { plan: string; pro_until?: string | null }): 
 
 // Acesso liberado = não suspenso e dentro do prazo (trial ou assinatura ativa).
 export function hasAccess(store: { plan: string; pro_until?: string | null; suspended?: boolean }): boolean {
-  if (store.suspended) return false
-  return isStorePro(store)
+  return hasOperationalAccess(store)
 }
 
 // Loja do usuário logado (via sessão + RLS).

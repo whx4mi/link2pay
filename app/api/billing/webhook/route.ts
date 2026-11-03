@@ -1,9 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import {
   getPayment, getPreapproval, getAuthorizedPayment,
-  extendAccess, setSubscriptionId, storeIdBySubscription, verifyWebhookSignature,
+  applyBillingWebhookEvent, storeIdBySubscription, verifyWebhookSignature,
 } from '@/lib/billing'
-import { logSubEvent } from '@/lib/subscription'
 import { MONTHLY_PRICE_BRL } from '@/lib/store'
 
 export const dynamic = 'force-dynamic'
@@ -34,16 +33,28 @@ export async function POST(req: NextRequest) {
       const ref: string = p?.external_reference || ''
       if (p?.status === 'approved' && ref.startsWith('sub:')) {
         const sid = ref.slice(4)
-        await extendAccess(sid)
-        await logSubEvent(sid, 'payment_avulso', MONTHLY_PRICE_BRL)
+        const providerId = String(p?.id || dataId)
+        await applyBillingWebhookEvent({
+          eventKey: `mercadopago:payment:${providerId}`,
+          storeId: sid,
+          eventType: 'payment_avulso',
+          amount: MONTHLY_PRICE_BRL,
+          meta: { payment: providerId },
+        })
       }
     } else if (type === 'subscription_preapproval') {
       const pre = await getPreapproval(String(dataId))
       const storeId: string = pre?.external_reference
       if (storeId && pre?.status === 'authorized') {
-        await setSubscriptionId(storeId, String(dataId))
-        await extendAccess(storeId)
-        await logSubEvent(storeId, 'subscribed', MONTHLY_PRICE_BRL, { preapproval: String(dataId) })
+        const providerId = String(pre?.id || dataId)
+        await applyBillingWebhookEvent({
+          eventKey: `mercadopago:preapproval:${providerId}:authorized`,
+          storeId,
+          eventType: 'subscribed',
+          subscriptionId: providerId,
+          amount: MONTHLY_PRICE_BRL,
+          meta: { preapproval: providerId },
+        })
       }
     } else if (type === 'subscription_authorized_payment') {
       const ap = await getAuthorizedPayment(String(dataId))
@@ -52,8 +63,14 @@ export async function POST(req: NextRequest) {
       if (preId && paid) {
         const storeId = await storeIdBySubscription(preId)
         if (storeId) {
-          await extendAccess(storeId)
-          await logSubEvent(storeId, 'renewed', MONTHLY_PRICE_BRL)
+          const providerId = String(ap?.id || dataId)
+          await applyBillingWebhookEvent({
+            eventKey: `mercadopago:authorized-payment:${providerId}`,
+            storeId,
+            eventType: 'renewed',
+            amount: MONTHLY_PRICE_BRL,
+            meta: { authorized_payment: providerId, preapproval: preId },
+          })
         }
       }
     }

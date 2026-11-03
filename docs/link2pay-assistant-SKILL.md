@@ -43,16 +43,17 @@ lib/
   checkout.ts (createStoreOrder — helper compartilhado; grava pay_method/change_for; pula MP se pague-na-entrega)
   billing.ts (preapproval + checkout + extendAccess + verifyWebhookSignature)
   orderEvents.ts (máquina de estados de entrega: chainFor/nextStatus/isTerminal/STATUS_LABEL/setDeliveryStatus/logOrderEvent)
+  hours.ts (horário de funcionamento: isOpenNow/nextOpenLabel/hasHours/DIAS — fuso America/Sao_Paulo, trata faixa cruzando meia-noite)
   admin.ts (getAdminUser/hasRole; AdminRole owner|ops|suporte)  adminAudit.ts (logAdmin)  subscription.ts (logSubEvent/emitExpiredIfNew)
   storage.ts  crypto.ts  email.ts (sendNewOrderEmail + remetente via EMAIL_FROM)
 types/index.ts   middleware.ts (protege rotas · bloqueia acesso expirado → /assinatura · gate de /admin)
-scripts/migrations/ (008-admin-console · 009-subscription-events · 010-delivery-core)  [migrações antigas aplicadas via MCP]
+scripts/migrations/ (008-admin-console · 009-subscription-events · 010-delivery-core · 011-business-hours)  [migrações antigas aplicadas via MCP]
 e2e/  (suíte Playwright + TESTE-MANUAL.md — fora do git via .gitignore)
 docs/ (GUIA-LOJISTA.md, RESEND-SETUP.md, ADMIN-CONSOLE.md, FASE-7-DELIVERY.md, PLANO-DE-TESTES.md, este SKILL)   marketing/ (gitignored)
 ```
 
 ## Modelo de dados (Supabase, schema public, RLS ativo)
-- **stores**: id, owner_id→auth.users, name, slug(unique), whatsapp, notify_email, `mp_access_token_enc`, `plan` ('free'|'pro'), `pro_until` (acesso/trial; expira quando passa), `suspended`, `mp_subscription_id`, created_at. **Fase 6:** `segment` (check inclui **'food','moda','servicos','conveniencia','outros'** — 'conveniencia' entrou na migração 010; default 'outros'), `logo_url`, `cover_url`, `accent_color` (hex), `selfservice_enabled`, `pay_on_delivery_enabled`, `open_amount_enabled`, `open_amount_label`.
+- **stores**: id, owner_id→auth.users, name, slug(unique), whatsapp, notify_email, `mp_access_token_enc`, `plan` ('free'|'pro'), `pro_until` (acesso/trial; expira quando passa), `suspended`, `mp_subscription_id`, created_at. **Fase 6:** `segment` (check inclui **'food','moda','servicos','conveniencia','outros'** — 'conveniencia' entrou na migração 010; default 'outros'), `logo_url`, `cover_url`, `accent_color` (hex), `selfservice_enabled`, `pay_on_delivery_enabled`, `open_amount_enabled`, `open_amount_label`. **Fase 7.2:** `business_hours` (jsonb, migração 011) — `{seg..dom: [{open,close}]}`, array vazio/ausente = fechado no dia.
 - **categories**: id, store_id→stores, name, sort_order, created_at. RLS por dono.
 - **products**: id, store_id, name, price, active, `description`, `image_url`, `category_id`→categories (on delete set null), `sort_order`, `sold_out`, created_at.
 - **orders**: id (text uuid), store_id, customer_name/contact/email, items(jsonb), discount, total, payment_methods(text[]), expires_hours, mp_preference_id, payment_link, `status` ('pending'|'paid'|'expired'|'cancelled'), whatsapp_message, created_at, paid_at, reminded_at. **Fase 6:** `fulfillment` ('delivery'|'pickup'|null), `address`, `notes`, `pay_on_delivery`, `source` ('manual'|'selfservice'|'open_amount'). **Fase 7.1:** `delivery_status` (NOT NULL default 'recebido', check: recebido·confirmado·em_separacao·saiu_entrega·entregue·pronto_retirada·retirado·cancelado — 8 valores, **sem 'devolvido'**), `delivered_at`, `delivered_by` ('cliente'|'lojista'), `pay_method` ('pix'|'cartao'|'dinheiro'), `change_for` (troco, só dinheiro).
@@ -78,6 +79,11 @@ Separa **pagamento** (`status`) de **entrega** (`delivery_status`). Duas cadeias
 - **Painel de despacho** `/dashboard/entregas`: lista pedidos **que têm `fulfillment`**, separa ativas × concluídas, avança um passo (`POST /api/orders/[id]/delivery {action:'advance'}`) ou cancela (`{status:'cancelado'}`), mostra forma de pgto/troco/endereço/obs.
 - **Rastreio público** `/p/[id]`: timeline (checkmarks pela posição do status) + botão **"Recebi meu pedido ✓"** (`POST /api/public/order/[id]/confirm`, só em `saiu_entrega`/`pronto_retirada`).
 - **Checkout**: forma de pagamento na entrega (Pix/cartão/dinheiro) + troco (só dinheiro), na vitrine e em `/api/public/checkout`. Pague-na-entrega pula o MP (sem link).
+
+## Conveniência/Delivery avançado (Fase 7.2)
+- **Horário de funcionamento** (`stores.business_hours`, `lib/hours.ts`): editor por dia com faixas em `/settings` (dia sem faixa = fechado). `isOpenNow` calcula pela hora de São Paulo e trata faixa que cruza a meia-noite. Vitrine mostra selo **🟢 Aberto / 🔴 Fechado (abre {quando})**; `/api/public/store/[slug]` retorna `is_open`/`next_open`; **checkout bloqueado fora do horário** na UI e no servidor (`/api/public/checkout` recusa com 403).
+- **Recompra em 1 toque**: a vitrine guarda o último pedido do dispositivo em `localStorage` (`l2p_last_{slug}`) e mostra "🔄 Pedir de novo" que repõe o carrinho (só itens que ainda existem).
+- **Aviso ao cliente por WhatsApp**: no despacho, botão "📱 Avisar cliente" abre `wa.me` com mensagem por status + link de rastreio `/p/[id]` (envio manual — não é WhatsApp API).
 
 ## Console Admin (Fase 8 — painel do operador da plataforma)
 - `/admin` — **visão geral** num scroll: MRR-herói, blocos de **negócio** (assinantes/trials/sem-acesso/conversão) e **saúde do produto** (GMV/ticket/ativas/inativas), mini-gráfico 6 meses (CSS, não Chart.js), **trials vencendo (14d)**, top lojistas, e a **lista de lojistas com ações inline** (+30/90/365d, definir validade, cancelar, suspender/reativar → `POST /api/admin/stores`, requer `ops`+).
@@ -107,11 +113,12 @@ Separa **pagamento** (`status`) de **entrega** (`delivery_status`). Duas cadeias
 - Assinatura: trial 60d + bloqueio + `/assinatura`; **Fase 2 billing** — **validado/OK** (André).
 - **Fase 6:** segmento, identidade da vitrine, carrinho self-service + checkout, valor aberto, pague-na-entrega, `lib/checkout.ts`, notificação de novo pedido.
 - **Fase 7.1 (entregue):** `delivery_status` + `order_events`, painel de despacho `/dashboard/entregas`, timeline + "recebi" em `/p`, forma de pagamento + troco no checkout, segmento `conveniencia` no banco. Migração `010`.
+- **Fase 7.2 (entregue):** horário de funcionamento por dia/faixas (`business_hours` + `lib/hours.ts`), selo aberto/fechado + bloqueio de checkout, recompra em 1 toque (localStorage), aviso ao cliente por WhatsApp no despacho. Migração `011`.
 - **Fase 8 (entregue):** Console Admin — `platform_admins`+papéis+auditoria (8.1), ficha + métricas (8.2), `subscription_events` p/ MRR/churn/conversão + timeline (8.3), export CSV, gestão de equipe, "ver como lojista" auditado. Migrações `008`/`009`.
 - **Documentação pública** `/documentacao`; rodapé/suporte global; botão Admin no dashboard p/ contas admin.
 
 ## Próximos passos (ver `ROADMAP.md`)
-- **Fase 7.2:** UI usar o segmento `conveniencia` (falta em `SEGMENTS`), horário de funcionamento (`business_hours`), recompra, **notificação ativa por mudança de status** (hoje o cliente só vê ao reabrir `/p`).
+- **Fase 7.2 pós-entrega:** incluir `conveniencia` em `lib/store.ts` `SEGMENTS` (onboarding/settings ainda não listam o segmento novo, embora o banco aceite); notificação **ativa/push** por status (hoje é wa.me manual).
 - **Fase 7.3:** `drivers`/`driver_id`, toggle `uses_drivers`, ponte EntregaRápida (`ext_delivery_ref` + `/api/delivery/webhook`), frete (`delivery_fee`/`delivery_zones` — adiados).
 - **Billing:** cancelamento/gestão da assinatura; `MP_WEBHOOK_SECRET`; lembretes D-7/D-1; sincronizar ciclo real do MP.
 - **Console admin:** gate de papel no middleware; ações de plano na ficha; ARPU/LTV + render de `adocao`/`bySource`; relatório mensal.
@@ -121,12 +128,13 @@ Separa **pagamento** (`status`) de **entrega** (`delivery_status`). Duas cadeias
 ## Notas de desenvolvimento / pitfalls
 - **MP venda:** não pagar com a mesma conta dona do token. **MP billing:** token da plataforma é separado; webhook de assinatura vem pelo `notification_url`, não pelo painel.
 - **MP preferência:** cada item precisa de `id` (string) — já tratado em `lib/checkout.ts`.
+- **Segmento `conveniencia`:** o banco aceita (check da migração 010), mas `lib/store.ts` `SEGMENTS` e o `/api/store` POST ainda validam só food/moda/servicos/outros — atualizar antes de expor no onboarding/settings.
 - **E-mails:** sem `RESEND_API_KEY`/domínio verificado, o envio falha silencioso. `EMAIL_FROM` tem que casar com domínio verificado.
-- **Delivery:** o painel de despacho **só mostra pedidos com `fulfillment`** (valor aberto/manual sem fulfillment não aparecem). O ramo `{status:X}` de `/api/orders/[id]/delivery` aceita qualquer dos 8 status sem validar transição (a UI só usa pra 'cancelado'). Pague-na-entrega vira `paid` só na confirmação da entrega. `order_events.by` usa **'lojista'** (não 'operador'); não existe 'devolvido'.
-- **Divergências código × spec:** `docs/FASE-7-DELIVERY.md` e `docs/ADMIN-CONSOLE.md` descrevem o **plano completo**; o que entrou é o núcleo (7.1) e o console (8.1–8.3). NÃO existem: `drivers`, `business_hours`, frete, ponte EntregaRápida, `/admin/login`, layout de console separado, impersonação por cookie, Chart.js. `subscription_events` foi um acréscimo além da spec do console.
-- **Admin:** nunca retornar o token MP descriptografado (só `has_mp_token`). Seed do 1º admin é manual (INSERT comentado na migração 008) — usar `ADMIN_EMAILS` como bootstrap. Middleware lê `platform_admins` via anon (policy self-read); `getAdminUser` lê via service_role — se a policy sumir, o gate do middleware falha fechado.
+- **Delivery:** o painel de despacho **só mostra pedidos com `fulfillment`** (valor aberto/manual sem fulfillment não aparecem). O ramo `{status:X}` de `/api/orders/[id]/delivery` aceita qualquer dos 8 status sem validar transição (a UI só usa pra 'cancelado'). Confirmação do cliente encerra apenas a entrega; pagamento na entrega só vira `paid` por ação autenticada do lojista. `order_events.by` usa **'lojista'** (não 'operador'); não existe 'devolvido'.
+- **Divergências código × spec:** `docs/FASE-7-DELIVERY.md` e `docs/ADMIN-CONSOLE.md` descrevem o **plano completo**; o que entrou é o núcleo (7.1) e o console (8.1–8.3). NÃO existem: `drivers`, frete (`delivery_fee`/`delivery_zones`), ponte EntregaRápida, `/admin/login`, layout de console separado, impersonação por cookie, Chart.js. `business_hours` passou a existir na 7.2. `subscription_events` foi um acréscimo além da spec do console.
+- **Admin:** nunca retornar o token MP descriptografado (só `has_mp_token`). Seed do 1º admin é manual (INSERT comentado na migração 008) — usar `ADMIN_EMAILS` somente como bootstrap quando não existe linha persistida. Linha inativa ou erro de consulta falham fechado. Middleware lê `platform_admins` via anon (policy self-read); `getAdminUser` lê via service_role.
 - **Rotas públicas** (`/loja`, `/p`, `/api/public/*`, `/documentacao`) precisam de `export const dynamic = 'force-dynamic'` e estão fora do matcher do middleware; a autorização do `/p`/confirm é o próprio uuid (mutação sem auth — intencional).
 - `NEXT_PUBLIC_*` são embutidas no build → toda mudança exige novo deploy.
-- Plano free do Vercel não tem Cron Jobs → rodar `/api/cron?key=CRON_SECRET` por agendador externo 1x/dia.
+- Plano free do Vercel não tem Cron Jobs → chamar `/api/cron` por agendador externo 1x/dia com `Authorization: Bearer CRON_SECRET`; segredo em query string não é aceito.
 - **Fontes duplicadas:** labels/cadeias de status estão redeclaradas inline no despacho e nas páginas em vez de importar de `lib/orderEvents.ts` — risco de drift.
 - Ao validar build, rode `next build` numa cópia isolada; tipar variáveis explicitamente.

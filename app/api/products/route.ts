@@ -1,12 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { supabaseServer } from '@/lib/supabase/server'
-import { getCurrentStore, isStorePro } from '@/lib/store'
+import { getCurrentStore, hasAccess, isStorePro } from '@/lib/store'
 
 // Lista produtos da loja do usuário (RLS), ordenados por posição/nome.
 export async function GET() {
+  const store = await getCurrentStore()
+  if (!store) return NextResponse.json({ error: 'Não autorizado' }, { status: 401 })
+  if (!hasAccess(store)) return NextResponse.json({ error: 'Acesso da loja inativo' }, { status: 403 })
   const supabase = supabaseServer()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return NextResponse.json({ error: 'Não autorizado' }, { status: 401 })
   const { data } = await supabase
     .from('products')
     .select('*')
@@ -20,6 +21,7 @@ export async function GET() {
 export async function POST(req: NextRequest) {
   const store = await getCurrentStore()
   if (!store) return NextResponse.json({ error: 'Não autorizado' }, { status: 401 })
+  if (!hasAccess(store)) return NextResponse.json({ error: 'Acesso da loja inativo' }, { status: 403 })
 
   const body = await req.json()
   const name = (body?.name ?? '').toString().trim()

@@ -4,7 +4,7 @@ import { supabaseAdmin } from '@/lib/supabase/admin'
 import { getAdminUser } from '@/lib/admin'
 import { logSubEvent } from '@/lib/subscription'
 import { encrypt } from '@/lib/crypto'
-import { uniqueSlug, slugify, trialEndISO } from '@/lib/store'
+import { hasAccess, uniqueSlug, slugify, trialEndISO } from '@/lib/store'
 
 // Retorna a loja do usuário logado (ou null).
 export async function GET() {
@@ -73,9 +73,13 @@ export async function POST(req: NextRequest) {
 
   const { data: existing } = await supabase
     .from('stores')
-    .select('id, slug')
+    .select('id, slug, plan, pro_until, suspended')
     .eq('owner_id', user.id)
     .maybeSingle()
+
+  if (existing && !hasAccess(existing)) {
+    return NextResponse.json({ error: 'Acesso da loja inativo' }, { status: 403 })
+  }
 
   // Slug escolhido pelo lojista (editável). Normaliza e garante unicidade.
   if (typeof slug === 'string' && slug.trim()) {

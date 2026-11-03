@@ -298,7 +298,7 @@ function Checkout({ slug, items, total, store, onClose, onDone }: {
         slug,
         customer_name: name,
         customer_contact: contact,
-        items: items.map(i => ({ name: i.name, quantity: i.quantity, unit_price: i.unit_price })),
+        items: items.map(i => ({ id: i.id, quantity: i.quantity })),
         fulfillment,
         address: fulfillment === 'delivery' ? address : null,
         notes,
