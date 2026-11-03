@@ -8,9 +8,10 @@ export const dynamic = 'force-dynamic'
 // Cliente confirma o recebimento ("Recebi meu pedido").
 // Só válido quando o pedido saiu para entrega (ou está pronto para retirada).
 // O id (uuid) é o segredo — quem tem o link do pedido é o cliente.
-export async function POST(_req: Request, { params }: { params: { id: string } }) {
+export async function POST(_req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params
   const db = supabaseAdmin()
-  const { data } = await db.from('orders').select('*').eq('id', params.id).maybeSingle()
+  const { data } = await db.from('orders').select('*').eq('id', id).maybeSingle()
   if (!data) return NextResponse.json({ error: 'Não encontrado' }, { status: 404 })
 
   const order = data as Order

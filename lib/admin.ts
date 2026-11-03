@@ -24,7 +24,7 @@ function bootstrapEmails(): string[] {
 // Fonte da verdade: tabela platform_admins. ADMIN_EMAILS é só fallback de bootstrap
 // (permite criar o 1º admin antes de existir UI de gestão de admins).
 export async function getAdminUser(): Promise<AdminUser | null> {
-  const supabase = supabaseServer()
+  const supabase = await supabaseServer()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return null
 

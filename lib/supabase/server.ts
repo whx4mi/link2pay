@@ -3,8 +3,8 @@ import { cookies } from 'next/headers'
 
 // Cliente Supabase com a sessão do usuário (respeita RLS).
 // Usado em route handlers e server components.
-export function supabaseServer() {
-  const cookieStore = cookies()
+export async function supabaseServer() {
+  const cookieStore = await cookies()
   return createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,

@@ -3,7 +3,8 @@ import { supabaseServer } from '@/lib/supabase/server'
 import { getCurrentStore, hasAccess, isStorePro } from '@/lib/store'
 
 // Edita um produto. Campos ricos só no plano Pro. RLS garante posse.
-export async function PATCH(req: NextRequest, { params }: { params: { id: string } }) {
+export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params
   const store = await getCurrentStore()
   if (!store) return NextResponse.json({ error: 'Não autorizado' }, { status: 401 })
   if (!hasAccess(store)) return NextResponse.json({ error: 'Acesso da loja inativo' }, { status: 403 })
@@ -38,23 +39,24 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
     return NextResponse.json({ error: 'Nada para atualizar' }, { status: 400 })
   }
 
-  const supabase = supabaseServer()
-  const { error } = await supabase.from('products').update(patch).eq('id', params.id)
+  const supabase = await supabaseServer()
+  const { error } = await supabase.from('products').update(patch).eq('id', id)
   if (error) return NextResponse.json({ error: error.message }, { status: 400 })
   return NextResponse.json({ ok: true })
 }
 
 // Remove (desativa) um produto. RLS garante que é da loja do usuário.
-export async function DELETE(_req: NextRequest, { params }: { params: { id: string } }) {
+export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params
   const store = await getCurrentStore()
   if (!store) return NextResponse.json({ error: 'Não autorizado' }, { status: 401 })
   if (!hasAccess(store)) return NextResponse.json({ error: 'Acesso da loja inativo' }, { status: 403 })
-  const supabase = supabaseServer()
+  const supabase = await supabaseServer()
 
   const { error } = await supabase
     .from('products')
     .update({ active: false })
-    .eq('id', params.id)
+    .eq('id', id)
   if (error) return NextResponse.json({ error: error.message }, { status: 400 })
   return NextResponse.json({ ok: true })
 }

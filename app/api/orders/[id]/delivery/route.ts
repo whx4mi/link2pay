@@ -10,14 +10,15 @@ const ALL: DeliveryStatus[] = ['recebido', 'confirmado', 'em_separacao', 'saiu_e
 
 // Avança/define o status de entrega de um pedido do lojista.
 // A leitura via sessão (RLS) garante que o pedido é da loja do usuário.
-export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
+export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params
   const store = await getCurrentStore()
   if (!store) return NextResponse.json({ error: 'Não autorizado' }, { status: 401 })
   if (!hasAccess(store)) return NextResponse.json({ error: 'Acesso da loja inativo' }, { status: 403 })
-  const supabase = supabaseServer()
+  const supabase = await supabaseServer()
 
   // RLS: só retorna se o pedido pertence à loja do usuário.
-  const { data: owned } = await supabase.from('orders').select('*').eq('id', params.id).maybeSingle()
+  const { data: owned } = await supabase.from('orders').select('*').eq('id', id).maybeSingle()
   if (!owned) return NextResponse.json({ error: 'Não encontrado' }, { status: 404 })
 
   const order = owned as Order

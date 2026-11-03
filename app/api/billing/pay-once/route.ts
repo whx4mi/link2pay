@@ -5,7 +5,7 @@ import { createOneTimeCheckout } from '@/lib/billing'
 
 // Pagamento avulso de 1 mês (Pix/cartão). Devolve o init_point do Checkout Pro.
 export async function POST() {
-  const supabase = supabaseServer()
+  const supabase = await supabaseServer()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return NextResponse.json({ error: 'Não autorizado' }, { status: 401 })
   const store = await getCurrentStore()

@@ -10,7 +10,8 @@
 
 # env
 .env
-.env*.local
+.env.*
+!.env.example
 
 # data (storage legado em arquivo)
 /data
@@ -25,6 +26,9 @@ npm-debug.log*
 
 # vercel
 .vercel
+
+# estado local do Supabase CLI
+supabase/.temp/
 
 # testes automatizados (não versionar)
 /e2e

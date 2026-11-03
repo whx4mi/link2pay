@@ -57,7 +57,7 @@ export function hasAccess(store: { plan: string; pro_until?: string | null; susp
 
 // Loja do usuário logado (via sessão + RLS).
 export async function getCurrentStore(): Promise<Store | null> {
-  const supabase = supabaseServer()
+  const supabase = await supabaseServer()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return null
   const { data } = await supabase

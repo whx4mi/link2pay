@@ -7,7 +7,7 @@ export async function GET(req: NextRequest) {
   const store = await getCurrentStore()
   if (!store) return NextResponse.json({ error: 'Não autorizado' }, { status: 401 })
   if (!hasAccess(store)) return NextResponse.json({ error: 'Acesso da loja inativo' }, { status: 403 })
-  const supabase = supabaseServer()
+  const supabase = await supabaseServer()
 
   const { searchParams } = new URL(req.url)
   const id = searchParams.get('id')

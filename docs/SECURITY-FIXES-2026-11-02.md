@@ -96,5 +96,29 @@ Este documento registra as correções dos 10 problemas únicos encontrados no s
   excluída do typecheck principal — **passou**, incluindo compilação, tipos e 30 páginas.
 - `git diff --check` — **passou**.
 
+## Compatibilidade e dependências após o primeiro deploy
+
+O primeiro build remoto expôs dois problemas adicionais e foi interrompido antes de publicar:
+
+- a suíte `e2e/` possui `package.json` próprio, mas era incluída pelo `tsconfig.json` da aplicação;
+  ela agora fica fora do typecheck de produção;
+- o Next.js 14 estava fora de suporte e acumulava vulnerabilidades conhecidas. A aplicação foi
+  atualizada para Next.js `15.5.28`, React `19.2.0` e versões corrigidas dos SDKs diretos.
+
+As APIs assíncronas de `params` e `cookies()` foram adaptadas ao Next.js 15. O repositório passou
+a versionar `package-lock.json` para tornar instalações e builds reproduzíveis. As dependências
+transitivas `postcss`, `nanoid` e `source-map-js` foram fixadas nas primeiras versões que corrigem
+os avisos vigentes, sem usar `npm audit fix --force`.
+
+Verificação adicional em 3 de novembro de 2026:
+
+- `npm audit` — **0 vulnerabilidades**;
+- `npm run test:security` — **9/9 testes passaram**;
+- `npm run build` com Next.js `15.5.28` — **passou**, incluindo tipos e 30 páginas.
+
+O Vercel CLI não disponibiliza variáveis marcadas como secretas por `env run`. A rotação real deve
+receber `SUPABASE_SERVICE_ROLE_KEY`, `ENCRYPTION_KEY` e `ENCRYPTION_KEY_PREVIOUS` diretamente no
+ambiente temporário do processo local, sem gravá-las em `.env.example` ou no histórico Git.
+
 Não foi executado teste de integração contra o Supabase de produção. A RPC transacional, o rate
 limiter e a rotação real devem ser validados durante os passos operacionais acima.

@@ -8,7 +8,7 @@ import { hasAccess, uniqueSlug, slugify, trialEndISO } from '@/lib/store'
 
 // Retorna a loja do usuário logado (ou null).
 export async function GET() {
-  const supabase = supabaseServer()
+  const supabase = await supabaseServer()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return NextResponse.json({ error: 'Não autorizado' }, { status: 401 })
   const admin = await getAdminUser()
@@ -23,7 +23,7 @@ export async function GET() {
 
 // Cria ou atualiza a loja do usuário (criptografa o token MP).
 export async function POST(req: NextRequest) {
-  const supabase = supabaseServer()
+  const supabase = await supabaseServer()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return NextResponse.json({ error: 'Não autorizado' }, { status: 401 })
 

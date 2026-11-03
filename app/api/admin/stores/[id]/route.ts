@@ -6,12 +6,12 @@ import { supabaseAdmin } from '@/lib/supabase/admin'
 export const dynamic = 'force-dynamic'
 
 // Ficha do lojista: dados + pedidos + eventos de auditoria + notas internas.
-export async function GET(_req: NextRequest, { params }: { params: { id: string } }) {
+export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const admin = await getAdminUser()
   if (!admin) return NextResponse.json({ error: 'Acesso restrito' }, { status: 403 })
 
   const db = supabaseAdmin()
-  const id = params.id
+  const { id } = await params
 
   const { data: store } = await db
     .from('stores')
@@ -69,7 +69,7 @@ export async function GET(_req: NextRequest, { params }: { params: { id: string 
 }
 
 // Adiciona uma nota interna ao lojista.
-export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
+export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const admin = await getAdminUser()
   if (!admin) return NextResponse.json({ error: 'Acesso restrito' }, { status: 403 })
 
@@ -78,12 +78,13 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     return NextResponse.json({ error: 'Nota vazia' }, { status: 400 })
   }
   const db = supabaseAdmin()
+  const { id } = await params
   const { error } = await db.from('store_notes').insert({
-    store_id: params.id,
+    store_id: id,
     admin_id: admin.id,
     note: String(note).trim().slice(0, 2000),
   })
   if (error) return NextResponse.json({ error: error.message }, { status: 400 })
-  await logAdmin(admin, 'note_add', params.id)
+  await logAdmin(admin, 'note_add', id)
   return NextResponse.json({ ok: true })
 }

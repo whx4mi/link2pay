@@ -7,7 +7,7 @@ export async function GET() {
   const store = await getCurrentStore()
   if (!store) return NextResponse.json({ error: 'Não autorizado' }, { status: 401 })
   if (!hasAccess(store)) return NextResponse.json({ error: 'Acesso da loja inativo' }, { status: 403 })
-  const supabase = supabaseServer()
+  const supabase = await supabaseServer()
   const { data } = await supabase
     .from('categories')
     .select('*')
@@ -28,7 +28,7 @@ export async function POST(req: NextRequest) {
   const name = (body?.name ?? '').toString().trim()
   if (!name) return NextResponse.json({ error: 'Nome da categoria é obrigatório' }, { status: 400 })
 
-  const supabase = supabaseServer()
+  const supabase = await supabaseServer()
   const { count } = await supabase
     .from('categories')
     .select('id', { count: 'exact', head: true })

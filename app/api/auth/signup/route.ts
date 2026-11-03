@@ -6,7 +6,7 @@ export async function POST(req: NextRequest) {
   if (!email || !password || password.length < 6) {
     return NextResponse.json({ error: 'Email válido e senha de 6+ caracteres' }, { status: 400 })
   }
-  const supabase = supabaseServer()
+  const supabase = await supabaseServer()
   const { data, error } = await supabase.auth.signUp({ email, password })
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 400 })

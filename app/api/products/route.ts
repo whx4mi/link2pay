@@ -7,7 +7,7 @@ export async function GET() {
   const store = await getCurrentStore()
   if (!store) return NextResponse.json({ error: 'Não autorizado' }, { status: 401 })
   if (!hasAccess(store)) return NextResponse.json({ error: 'Acesso da loja inativo' }, { status: 403 })
-  const supabase = supabaseServer()
+  const supabase = await supabaseServer()
   const { data } = await supabase
     .from('products')
     .select('*')
@@ -41,7 +41,7 @@ export async function POST(req: NextRequest) {
     if (body?.sort_order != null) insert.sort_order = Number(body.sort_order)
   }
 
-  const supabase = supabaseServer()
+  const supabase = await supabaseServer()
   const { error } = await supabase.from('products').insert(insert)
   if (error) return NextResponse.json({ error: error.message }, { status: 400 })
   return NextResponse.json({ ok: true })

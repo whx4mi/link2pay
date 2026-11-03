@@ -6,7 +6,7 @@ import { createSubscription, setSubscriptionId } from '@/lib/billing'
 // Inicia a assinatura recorrente: cria a preapproval e devolve o init_point
 // (onde o lojista autoriza Pix Automático ou cartão).
 export async function POST() {
-  const supabase = supabaseServer()
+  const supabase = await supabaseServer()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return NextResponse.json({ error: 'Não autorizado' }, { status: 401 })
   const store = await getCurrentStore()

@@ -7,12 +7,12 @@ export const dynamic = 'force-dynamic'
 
 // "Ver como lojista" — espelho SOMENTE LEITURA do que o lojista enxerga.
 // Usa service_role (não a sessão do lojista); jamais retorna o token MP.
-export async function GET(_req: NextRequest, { params }: { params: { id: string } }) {
+export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const admin = await getAdminUser()
   if (!admin) return NextResponse.json({ error: 'Acesso restrito' }, { status: 403 })
 
   const db = supabaseAdmin()
-  const id = params.id
+  const { id } = await params
 
   const { data: store } = await db
     .from('stores')

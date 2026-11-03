@@ -8,12 +8,13 @@ import { isOpenNow, nextOpenLabel, type BusinessHours } from '@/lib/hours'
 export const dynamic = 'force-dynamic'
 
 // Vitrine pública: dados da loja + cardápio ativo (categorias + produtos), por slug.
-export async function GET(_req: Request, { params }: { params: { slug: string } }) {
+export async function GET(_req: Request, { params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = await params
   const db = supabaseAdmin()
   const { data: store } = await db
     .from('stores')
     .select('id, name, whatsapp, slug, suspended, plan, pro_until, segment, logo_url, cover_url, accent_color, selfservice_enabled, pay_on_delivery_enabled, open_amount_enabled, open_amount_label, mp_access_token_enc, business_hours')
-    .eq('slug', params.slug)
+    .eq('slug', slug)
     .maybeSingle()
   if (!store || store.suspended) return NextResponse.json({ error: 'Não encontrado' }, { status: 404 })
 
