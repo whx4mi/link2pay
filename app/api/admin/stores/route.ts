@@ -39,7 +39,7 @@ export async function GET() {
       orders: a.count, paid: a.paid, revenue: a.revenue
     }
   })
-  return NextResponse.json({ stores: result })
+  return NextResponse.json({ stores: result, can_manage: hasRole(admin, 'ops') })
 }
 
 export async function POST(req: NextRequest) {

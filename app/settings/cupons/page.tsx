@@ -1,4 +1,5 @@
 'use client'
+import { useStoreWorkspace } from '@/app/components/StoreWorkspace'
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import SettingsTabs from '@/app/components/SettingsTabs'
@@ -6,6 +7,7 @@ import { parseCoupon } from '@/lib/coupons'
 import type { Coupon } from '@/lib/coupons'
 
 export default function Coupons() {
+  const { storeFetch } = useStoreWorkspace()
   const [coupons, setCoupons] = useState<Coupon[]>([])
   const [loading, setLoading] = useState(true)
   const [ready, setReady] = useState(false)
@@ -20,7 +22,7 @@ export default function Coupons() {
 
   useEffect(() => {
     const controller = new AbortController()
-    fetch('/api/coupons', { cache: 'no-store', signal: controller.signal }).then(async r => {
+    storeFetch('/api/coupons', { cache: 'no-store', signal: controller.signal }).then(async r => {
       const data = await r.json()
       if (!r.ok) throw new Error(data.error || 'Não foi possível carregar os cupons.')
       if (!controller.signal.aborted) { setCoupons(data.coupons); setReady(true) }
@@ -32,7 +34,7 @@ export default function Coupons() {
   async function mutate(method: string, body: object) {
     setBusy(true); setError(''); setMessage('')
     try {
-      const res = await fetch('/api/coupons', { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+      const res = await storeFetch('/api/coupons', { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || 'Não foi possível salvar o cupom.')
       setCoupons(current => method === 'DELETE' ? current.filter(c => c.id !== data.coupon.id) : [data.coupon, ...current.filter(c => c.id !== data.coupon.id)])

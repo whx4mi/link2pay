@@ -1,5 +1,20 @@
 # Admin Console — Painel de Operador da Plataforma
 
+## Cadastro assistido e gerenciamento implementados — 7/dez/2026
+
+O estado abaixo descreve a implementação local. As seções posteriores conservam a especificação original e incluem propostas ainda não implementadas.
+
+- **Owner/ops:** `Admin → Cadastrar lojista` (`/admin/lojistas/novo`) cria uma conta Auth própria para o cliente, sem senha informada pelo operador, e sua loja com trial de 60 dias. O convite fica para a entrega. E-mail já existente é recusado; contas existentes não são tomadas, vinculadas automaticamente nem têm senha alterada pelo Admin.
+- **Gerenciar loja:** disponível na lista e na ficha, em `/admin/lojistas/[id]/gerenciar`. Banner identifica a loja; abas Implantação, Dados, Catálogo, Aparência, Cupons e Pedidos. Reutiliza os editores normais com APIs específicas por loja. Não há troca de sessão, cookie de impersonação ou escolha do alvo no corpo da requisição. Cada aba pode atender uma loja diferente.
+- **Escopo:** configura dados/contato, logo/capa, token MP fornecido para aquela loja, horários, frete, catálogo/categorias/fotos, aparência e cupons; consulta pedidos. A área não despacha pedidos, liquida pagamentos, gera links de cobrança ou assina em nome do lojista. Lojas suspensas/expiradas podem ser preparadas pelo operador, mas o acesso público não é reativado e o plano não é renovado por isso.
+- **Serviço comercial:** pacote implantação ou implantação + suporte, valor inicial, suporte mensal e observações na tabela privada `store_service_profiles`. É registro comercial; não cobra automaticamente nem entra no MRR/GMV da plataforma. O cliente mantém a assinatura normal do sistema.
+- **Entrega:** exige produtos ativos, pedidos online habilitados, uma forma de pagamento e acesso ativo. A ação explícita **Enviar convite e entregar loja** envia o convite pelo Supabase Auth ao e-mail do proprietário. Clientes já ativados recebem recuperação de senha. `/definir-senha` aceita o link, remove tokens da URL e permite definir a senha da própria sessão. Reenvio de acesso fica disponível. Entrega registrada não comprova recebimento na caixa postal nem ativação; a ficha mostra ativação separadamente.
+- **Permissões:** suporte continua em `/ver` somente leitura. Owner/ops são revalidados em cada API. Produtos, categorias, pedidos, temas e cupons recebem filtros explícitos por loja, inclusive com service_role. Categoria de outra loja é recusada. Operações administrativas registram intenção antes da alteração e resultado; indisponibilidade da auditoria impede iniciar alterações.
+- **Migração 016:** `scripts/migrations/016-managed-onboarding.sql`, com RPC transacional para loja + perfil de serviço + trial + auditoria. A conta Auth é criada antes e removida apenas se foi criada naquela requisição e a transação falhou. Contas preexistentes não são apagadas. A RPC exige owner/ops persistido e ativo em `platform_admins`; bootstrap por e-mail não basta.
+- **Ativação remota pendente:** aplicar 016 no ref correto e configurar SMTP/Site URL/redirect `/definir-senha` no Supabase, conforme `DEPLOY.md`. Nenhum cliente real foi cadastrado ou convidado durante a implementação.
+
+---
+
 Spec do console separado para André (+ colega) gerenciarem o Link2Pay e seus clientes (lojistas). Substitui o `/admin` atual (página única pendurada na navbar do lojista).
 
 ---

@@ -1,6 +1,7 @@
+import { getStoreApiContext } from '@/lib/storeApiContext'
 import { NextRequest, NextResponse } from 'next/server'
 import { supabaseAdmin } from '@/lib/supabase/admin'
-import { getCurrentStore, hasAccess } from '@/lib/store'
+import { hasAccess } from '@/lib/store'
 
 const MAX_BYTES = 3 * 1024 * 1024
 const EXT: Record<string, string> = {
@@ -11,9 +12,10 @@ const EXT: Record<string, string> = {
 
 // Upload de foto de produto (recurso Pro). Salva em product-images/{store_id}/...
 export async function POST(req: NextRequest) {
-  const store = await getCurrentStore()
-  if (!store) return NextResponse.json({ error: 'Não autorizado' }, { status: 401 })
-  if (!hasAccess(store)) {
+  const context = await getStoreApiContext(req)
+  if (context.response) return context.response
+  const { store } = context
+  if (!context.admin && !hasAccess(store)) {
     return NextResponse.json({ error: 'Fotos de produto são um recurso do plano Pro.' }, { status: 403 })
   }
 

@@ -8,6 +8,7 @@ function dt(s: string) { return new Date(s).toLocaleString('pt-BR', { timeZone: 
 function d(s: string | null) { return s ? new Date(s).toLocaleDateString('pt-BR') : '—' }
 
 interface Detail {
+  can_manage: boolean
   store: {
     id: string; name: string; slug: string | null; whatsapp: string | null; notify_email: string | null
     plan: string; pro_until: string | null; suspended: boolean; segment: string | null
@@ -69,7 +70,10 @@ export default function Ficha() {
                 <h1 style={{ fontSize: '22px', fontWeight: 700 }}>{d0.store.name}</h1>
                 <div className="text-muted" style={{ marginTop: 4, fontSize: 13 }}>{d0.store.email}</div>
               </div>
-              <a className="secondary" href={`/admin/lojistas/${id}/ver`} style={{ padding: '8px 14px' }}>👁️ Ver como lojista</a>
+              <div className="flex gap-8" style={{ flexWrap: 'wrap' }}>
+                {d0.can_manage && <a className="admin-create-link" href={`/admin/lojistas/${id}/gerenciar`} style={{ margin: 0 }}>Gerenciar loja</a>}
+                <a className="secondary" href={`/admin/lojistas/${id}/ver`} style={{ padding: '8px 14px' }}>👁️ Ver como lojista</a>
+              </div>
             </div>
 
             {/* Resumo */}

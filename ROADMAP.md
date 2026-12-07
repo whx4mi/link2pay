@@ -122,6 +122,13 @@ Não construir no escuro. O seletor de segmento indica a prioridade.
 - **Roupas/acessórios:** variação tamanho/cor + controle de estoque.
 - **Serviços/salão:** sinal de agendamento (integra **AgendaOnline**).
 
+### Cadastro assistido e serviço de implantação — implementação local (7/dez/2026)
+
+- Owner/ops pode cadastrar lojista e preparar sua loja sem definir a senha do cliente; convite é enviado na entrega. Conta e propriedade separadas do operador.
+- Gerenciamento com banner e auditoria em `/admin/lojistas/[id]/gerenciar`: dados, catálogo, aparência e cupons; pedidos em consulta. Suporte continua em modo leitura e o gerenciamento não acessa cobrança/assinatura do cliente.
+- Pacote implantação ou implantação + suporte, valores comerciais e observações; checklist e status de entrega privados. Não há cobrança automática desses serviços nem incorporação ao MRR/GMV.
+- Migração `016-managed-onboarding.sql`, SMTP do Supabase Auth e URL de redirect `/definir-senha` ainda exigem configuração/validação remota antes de disponibilizar. Cadastro próprio em `/signup` permanece disponível.
+
 ### Navegação, carrinho e cupons — implementação local (7/dez/2026)
 
 - Seta de retorno nas rotas, com histórico interno e destino alternativo para acesso direto; carrinho e valor aberto retornam ao catálogo.

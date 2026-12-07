@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getAdminUser } from '@/lib/admin'
+import { getAdminUser, hasRole } from '@/lib/admin'
 import { logAdmin } from '@/lib/adminAudit'
 import { supabaseAdmin } from '@/lib/supabase/admin'
 
@@ -59,6 +59,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
 
   const { mp_access_token_enc, ...safe } = store
   return NextResponse.json({
+    can_manage: hasRole(admin, 'ops'),
     store: { ...safe, email, has_mp_token: !!mp_access_token_enc },
     orders: orders ?? [],
     summary: { count: (orders ?? []).length, paid: paid.length, revenue },

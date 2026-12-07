@@ -12,6 +12,8 @@ export function BackButton({ fallback = '/', children = 'Voltar', onClick, disab
 }
 
 function fallbackFor(path: string) {
+  const managed = path.match(/^(\/admin\/lojistas\/[^/]+)\/gerenciar(\/.*)?$/)
+  if (managed) return managed[2] ? `${managed[1]}/gerenciar` : managed[1]
   if (path.startsWith('/settings/')) return '/settings'
   if (path.startsWith('/orders/')) return '/orders'
   if (path.startsWith('/dashboard/')) return '/dashboard'

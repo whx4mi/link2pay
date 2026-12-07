@@ -1,4 +1,5 @@
 'use client'
+import { useStoreWorkspace } from '@/app/components/StoreWorkspace'
 import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Product, Category } from '@/types'
@@ -55,6 +56,7 @@ const SEG_COPY: Record<StoreSegment, SegCopy> = {
 }
 
 export default function Products() {
+  const { managed, storeFetch, storeHref } = useStoreWorkspace()
   const router = useRouter()
   const [pro, setPro] = useState(false)
   const [segment, setSegment] = useState('outros')
@@ -78,11 +80,11 @@ export default function Products() {
 
   async function load() {
     const [s, p, c] = await Promise.all([
-      fetch('/api/store').then(r => r.json()).catch(() => ({})),
-      fetch('/api/products').then(r => r.json()).catch(() => []),
-      fetch('/api/categories').then(r => r.json()).catch(() => []),
+      storeFetch('/api/store').then(r => r.json()).catch(() => ({})),
+      storeFetch('/api/products').then(r => r.json()).catch(() => []),
+      storeFetch('/api/categories').then(r => r.json()).catch(() => []),
     ])
-    setPro(isPro(s?.store ?? null))
+    setPro(managed || isPro(s?.store ?? null))
     setSegment(s?.store?.segment || 'outros')
     setProducts(Array.isArray(p) ? p : [])
     setCategories(Array.isArray(c) ? c : [])
@@ -128,10 +130,10 @@ export default function Products() {
       payload.sold_out = soldOut
     }
     const res = editingId
-      ? await fetch(`/api/products/${editingId}`, {
+      ? await storeFetch(`/api/products/${editingId}`, {
           method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
         })
-      : await fetch('/api/products', {
+      : await storeFetch('/api/products', {
           method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
         })
     setSaving(false)
@@ -143,14 +145,14 @@ export default function Products() {
     setUploading(true)
     const fd = new FormData()
     fd.append('file', file)
-    const res = await fetch('/api/products/upload', { method: 'POST', body: fd })
+    const res = await storeFetch('/api/products/upload', { method: 'POST', body: fd })
     setUploading(false)
     if (res.ok) { const d = await res.json(); setImageUrl(d.url) }
     else { const d = await res.json(); alert(d.error || 'Erro no upload') }
   }
 
   async function toggleSoldOut(p: Product) {
-    await fetch(`/api/products/${p.id}`, {
+    await storeFetch(`/api/products/${p.id}`, {
       method: 'PATCH', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ sold_out: !p.sold_out }),
     })
@@ -159,7 +161,7 @@ export default function Products() {
 
   async function removeProduct(id: string) {
     if (!confirm('Remover este produto do catálogo?')) return
-    await fetch(`/api/products/${id}`, { method: 'DELETE' })
+    await storeFetch(`/api/products/${id}`, { method: 'DELETE' })
     if (editingId === id) resetForm()
     load()
   }
@@ -167,7 +169,7 @@ export default function Products() {
   async function addCategory() {
     const n = newCat.trim()
     if (!n) return
-    const res = await fetch('/api/categories', {
+    const res = await storeFetch('/api/categories', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: n }),
     })
     if (res.ok) { setNewCat(''); load() }
@@ -177,7 +179,7 @@ export default function Products() {
   async function renameCategory(c: Category) {
     const n = prompt('Novo nome da categoria:', c.name)
     if (n == null) return
-    const res = await fetch(`/api/categories/${c.id}`, {
+    const res = await storeFetch(`/api/categories/${c.id}`, {
       method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: n }),
     })
     if (res.ok) load(); else { const d = await res.json(); alert(d.error || 'Erro') }
@@ -185,7 +187,7 @@ export default function Products() {
 
   async function deleteCategory(c: Category) {
     if (!confirm(`Excluir a categoria "${c.name}"? Os produtos ficam sem categoria.`)) return
-    await fetch(`/api/categories/${c.id}`, { method: 'DELETE' })
+    await storeFetch(`/api/categories/${c.id}`, { method: 'DELETE' })
     load()
   }
 
@@ -194,8 +196,8 @@ export default function Products() {
     const b = categories[idx + dir]
     if (!a || !b) return
     await Promise.all([
-      fetch(`/api/categories/${a.id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sort_order: b.sort_order }) }),
-      fetch(`/api/categories/${b.id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sort_order: a.sort_order }) }),
+      storeFetch(`/api/categories/${a.id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sort_order: b.sort_order }) }),
+      storeFetch(`/api/categories/${b.id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sort_order: a.sort_order }) }),
     ])
     load()
   }
@@ -205,16 +207,16 @@ export default function Products() {
 
   return (
     <>
-      <nav className="nav">
+      {!managed && <nav className="nav">
         <div className="nav-logo">Link<span>2</span>Pay</div>
         <div className="nav-links">
           <a href="/dashboard">Dashboard</a>
           <a href="/orders">Pedidos</a>
-          <a href="/products">Produtos</a>
-          <a href="/settings">Config</a>
+          <a href={storeHref("/products")}>Produtos</a>
+          <a href={storeHref("/settings")}>Config</a>
           <button className="secondary" onClick={logout} style={{ padding: '6px 14px' }}>Sair</button>
         </div>
-      </nav>
+      </nav>}
 
       <div className="page" style={{ maxWidth: '720px' }}>
         <div className="mb-24">

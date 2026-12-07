@@ -10,6 +10,7 @@
     "test:commerce": "node --test --experimental-strip-types tests/commerce-upgrades.test.ts tests/checkout-integration.test.cjs",
     "test:storefront": "node --test --experimental-strip-types tests/storefront-theme.test.ts tests/storefront-editor.test.cjs",
     "test:coupons": "node --test --experimental-strip-types tests/coupons.test.ts tests/coupons-api.test.cjs tests/checkout-integration.test.cjs",
+    "test:admin-managed": "node --test tests/admin-managed.test.cjs",
     "rotate:encryption-key": "node scripts/rotate-encryption-key.js"
   },
   "dependencies": {

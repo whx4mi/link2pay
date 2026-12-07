@@ -1,6 +1,6 @@
+import { getStoreApiContext } from '@/lib/storeApiContext'
 import { NextRequest, NextResponse } from 'next/server'
-import { getCurrentStore, hasAccess } from '@/lib/store'
-import { supabaseServer } from '@/lib/supabase/server'
+
 import { CouponValidationError, isMissingCouponsTable, parseCoupon } from '@/lib/coupons'
 
 export const dynamic = 'force-dynamic'
@@ -13,20 +13,20 @@ function failure(error: { code?: string; message?: string }) {
   return NextResponse.json({ error: 'Não foi possível acessar os cupons. Tente novamente.' }, { status: 503 })
 }
 
-export async function GET() {
-  const store = await getCurrentStore()
-  if (!store) return NextResponse.json({ error: 'Não autorizado' }, { status: 401 })
-  if (!hasAccess(store)) return NextResponse.json({ error: 'Acesso da loja inativo' }, { status: 403 })
-  const db = await supabaseServer()
+export async function GET(req: NextRequest) {
+  const context = await getStoreApiContext(req)
+  if (context.response) return context.response
+  const { store } = context
+  const db = context.db
   const { data, error } = await db.from('coupons').select(FIELDS).eq('store_id', store.id).order('created_at', { ascending: false })
   if (error) return failure(error)
   return NextResponse.json({ coupons: data ?? [], ready: true }, { headers: { 'Cache-Control': 'no-store' } })
 }
 
 async function write(req: NextRequest, action: 'create' | 'update' | 'delete') {
-  const store = await getCurrentStore()
-  if (!store) return NextResponse.json({ error: 'Não autorizado' }, { status: 401 })
-  if (!hasAccess(store)) return NextResponse.json({ error: 'Acesso da loja inativo' }, { status: 403 })
+  const context = await getStoreApiContext(req)
+  if (context.response) return context.response
+  const { store } = context
   const body = await req.json().catch(() => null)
   if (!body || (action !== 'create' && (typeof body.id !== 'string' || !UUID.test(body.id)))) return NextResponse.json({ error: 'Requisição inválida.' }, { status: 400 })
   let coupon
@@ -34,7 +34,7 @@ async function write(req: NextRequest, action: 'create' | 'update' | 'delete') {
     try { coupon = parseCoupon(body) }
     catch (e) { if (e instanceof CouponValidationError) return NextResponse.json({ error: e.message }, { status: 400 }); throw e }
   }
-  const db = await supabaseServer()
+  const db = context.db
   // A loja vem exclusivamente da sessão; filtros e RLS isolam todos os lojistas.
   const query = action === 'create'
     ? db.from('coupons').insert({ ...coupon, store_id: store.id })

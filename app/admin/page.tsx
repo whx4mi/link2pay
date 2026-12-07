@@ -50,6 +50,7 @@ export default function Admin() {
   const [metrics, setMetrics] = useState<Metrics | null>(null)
   const [loading, setLoading] = useState(true)
   const [denied, setDenied] = useState(false)
+  const [canManage, setCanManage] = useState(false)
   const [busy, setBusy] = useState('')
   const [dates, setDates] = useState<Record<string, string>>({})
 
@@ -58,6 +59,7 @@ export default function Admin() {
     if (r.status === 403) { setDenied(true); setLoading(false); return }
     const d = await r.json()
     setStores(d.stores || [])
+    setCanManage(!!d.can_manage)
     const rm = await fetch('/api/admin/metrics')
     if (rm.ok) setMetrics(await rm.json())
     setLoading(false)
@@ -92,6 +94,7 @@ export default function Admin() {
         <div className="mb-24">
           <h1 style={{ fontSize: '22px', fontWeight: 700 }}>Visão geral</h1>
           <div className="text-muted" style={{ marginTop: '4px' }}>O negócio Link2Pay e a saúde da plataforma.</div>
+          {canManage && <a href="/admin/lojistas/novo" className="admin-create-link">+ Cadastrar lojista</a>}
         </div>
 
         {loading ? (
@@ -233,6 +236,7 @@ export default function Admin() {
                   </div>
 
                   <div className="flex gap-8" style={{ flexWrap: 'wrap', alignItems: 'center', marginBottom: '8px' }}>
+                    {canManage && <a href={`/admin/lojistas/${s.id}/gerenciar`} className="admin-create-link" style={{ margin: 0 }}>Gerenciar loja</a>}
                     <button className="secondary" style={{ padding: '6px 12px', fontSize: '13px' }} disabled={busy === s.id} onClick={() => act(s.id, { action: 'grant', days: 30 })}>+30d Pro</button>
                     <button className="secondary" style={{ padding: '6px 12px', fontSize: '13px' }} disabled={busy === s.id} onClick={() => act(s.id, { action: 'grant', days: 90 })}>+90d Pro</button>
                     <button className="secondary" style={{ padding: '6px 12px', fontSize: '13px' }} disabled={busy === s.id} onClick={() => act(s.id, { action: 'grant', days: 365 })}>+1 ano</button>

@@ -1,4 +1,5 @@
 'use client'
+import { useStoreWorkspace } from '@/app/components/StoreWorkspace'
 import { useEffect, useState } from 'react'
 import { STOREFRONT_TEMPLATES, defaultStorefrontTheme, parseStorefrontTheme, type StorefrontTheme, type StorefrontTemplate, type StorefrontSection } from '@/lib/storefrontTheme'
 import { StorefrontLayout, StorefrontShell, StorefrontProductGroup, StorefrontProduct, type StorefrontBrand, type StorefrontProductData } from '@/app/components/storefront/Storefront'
@@ -14,6 +15,7 @@ const SECTION_LABEL: Record<StorefrontSection, string> = { intro: 'Apresentaçã
 const SECTION_KEYS: StorefrontSection[] = ['intro', 'catalog', 'about', 'contact']
 
 export default function AppearanceEditor() {
+  const { storeFetch, storeHref } = useStoreWorkspace()
   const [data, setData] = useState<EditorData | null>(null)
   const [theme, setTheme] = useState<StorefrontTheme>(defaultStorefrontTheme)
   const [savedDraft, setSavedDraft] = useState<StorefrontTheme>(defaultStorefrontTheme)
@@ -29,7 +31,7 @@ export default function AppearanceEditor() {
   useEffect(() => {
     const controller = new AbortController()
     setLoading(true); setError(''); setMessage('')
-    fetch('/api/storefront', { cache: 'no-store', signal: controller.signal })
+    storeFetch('/api/storefront', { cache: 'no-store', signal: controller.signal })
       .then(async res => { const value = await res.json(); if (!res.ok) throw new Error(value.error || 'Não foi possível carregar o editor.'); return value as EditorData })
       .then(value => {
         if (controller.signal.aborted) return
@@ -58,7 +60,7 @@ export default function AppearanceEditor() {
     catch (e) { setError(e instanceof Error ? e.message : 'Revise a aparência.'); return }
     setSaving(true); setError(''); setMessage('')
     try {
-      const res = await fetch('/api/storefront', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, revision, theme: canonical }) })
+      const res = await storeFetch('/api/storefront', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, revision, theme: canonical }) })
       const result = await res.json()
       if (!res.ok) throw new Error(result.error || 'Não foi possível salvar.')
       setRevision(result.revision); setTheme(canonical); setSavedDraft(canonical)
@@ -76,7 +78,7 @@ export default function AppearanceEditor() {
   const catalogTitle = data?.store.segment === 'food' ? 'Cardápio' : data?.store.segment === 'servicos' ? 'Serviços' : data?.store.segment === 'conveniencia' ? 'Catálogo de conveniência' : 'Catálogo'
 
   return <main className={styles.page}>
-    <div className={styles.heading}><div><a href="/settings">← Configurações da loja</a><h1>Aparência da vitrine</h1><p>Escolha como seus clientes conhecem e compram seus produtos.</p></div>{data && <a href={`/loja/${data.store.slug}`} target="_blank" rel="noreferrer">Abrir vitrine publicada ↗</a>}</div>
+    <div className={styles.heading}><div><a href={storeHref("/settings")}>← Configurações da loja</a><h1>Aparência da vitrine</h1><p>Escolha como seus clientes conhecem e compram seus produtos.</p></div>{data && <a href={`/loja/${data.store.slug}`} target="_blank" rel="noreferrer">Abrir vitrine publicada ↗</a>}</div>
     <SettingsTabs />
     {error && <div className="error-msg" role="alert">{error}<div><button className="secondary" disabled={saving} onClick={() => setLoadKey(k => k + 1)}>Recarregar editor</button></div></div>}
     {message && <div className={styles.notice} role="status">{message}</div>}
@@ -106,7 +108,7 @@ export default function AppearanceEditor() {
             <label className={styles.field}><span>Mensagem de apresentação</span><textarea maxLength={280} rows={3} value={theme.subtitle} onChange={e => patch({ subtitle: e.target.value })} /></label>
             <label className={styles.field}><span>Sobre a loja</span><textarea maxLength={1200} rows={4} value={theme.about} onChange={e => patch({ about: e.target.value })} /></label>
             {([['show_cover', 'Mostrar capa'], ['show_images', 'Mostrar fotos dos produtos'], ['show_descriptions', 'Mostrar descrições'], ['show_categories', 'Mostrar navegação de categorias'], ['show_hours', 'Mostrar aberto/fechado']] as const).map(([key, label]) => <label key={key} className={styles.check}><input type="checkbox" checked={theme[key]} onChange={e => patch({ [key]: e.target.checked })} /><span>{label}</span></label>)}
-            <a href="/settings">Alterar logo e capa nas configurações</a>
+            <a href={storeHref("/settings")}>Alterar logo e capa nas configurações</a>
           </fieldset>
           <fieldset className={styles.fieldset} disabled={saving}><legend>Seções e ordem</legend>
             {theme.sections.map((section, index) => <div className={styles.sectionRow} key={section}><span>{SECTION_LABEL[section]}</span><button type="button" className="secondary" aria-label={`Subir ${SECTION_LABEL[section]}`} disabled={index === 0} onClick={() => moveSection(index, -1)}>↑</button><button type="button" className="secondary" aria-label={`Descer ${SECTION_LABEL[section]}`} disabled={index === theme.sections.length - 1} onClick={() => moveSection(index, 1)}>↓</button>{section !== 'catalog' && <button type="button" className="secondary" aria-label={`Ocultar ${SECTION_LABEL[section]}`} onClick={() => patch({ sections: theme.sections.filter(s => s !== section) })}>Ocultar</button>}</div>)}
@@ -122,7 +124,7 @@ export default function AppearanceEditor() {
               {!examples.length && <p>Cadastre seus produtos para vê-los aqui.</p>}
             </>} /></StorefrontShell>
           </div>
-          <p style={{ marginTop: 12 }}>Mostrando até 8 produtos reais da loja. <a href="/products">Gerenciar catálogo</a>.</p>
+          <p style={{ marginTop: 12 }}>Mostrando até 8 produtos reais da loja. <a href={storeHref("/products")}>Gerenciar catálogo</a>.</p>
         </div>
       </div>
     </>}

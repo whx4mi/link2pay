@@ -49,6 +49,12 @@ Ao fim do teste, você assina pelo próprio painel: **cobrança automática** (P
 - **Avisos prontos** ao cliente por WhatsApp e e-mail.
 - **Painel de vendas** com faturamento, ticket médio e conversão.
 
+## Loja preparada pela equipe
+
+Além do cadastro por conta própria, a equipe pode cadastrar sua loja e preparar catálogo, identidade, entrega e cupons para você. Quando estiver pronta, você recebe um convite no seu e-mail para **definir a própria senha** e entrar no painel. A loja fica vinculada à sua conta. Se o link expirar, solicite novo envio; se sua conta já estiver ativada, o acesso chega como recuperação de senha.
+
+O serviço de implantação e suporte pode ser contratado separadamente da assinatura do sistema. A equipe usa seu próprio perfil administrativo para prestar atendimento, com identificação da loja e registro das alterações.
+
 ## Navegação, carrinho e cupons
 
 As telas têm uma seta **Voltar** para retornar à página anterior. Ao abrir uma tela diretamente, sem histórico interno, o botão usa a página principal daquela área. No carrinho, a seta retorna ao catálogo, preservando os itens.

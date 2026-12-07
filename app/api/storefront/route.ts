@@ -1,17 +1,17 @@
+import { getStoreApiContext } from '@/lib/storeApiContext'
 import { NextRequest, NextResponse } from 'next/server'
-import { getCurrentStore, hasAccess } from '@/lib/store'
-import { supabaseServer } from '@/lib/supabase/server'
+
 import { parseStorefrontTheme, readPublishedTheme, isMissingThemeTable, StorefrontThemeError } from '@/lib/storefrontTheme'
 import { isOpenNow, nextOpenLabel } from '@/lib/hours'
 
 export const dynamic = 'force-dynamic'
 const unavailable = () => NextResponse.json({ error: 'O editor de aparência aguarda ativação. Fale com o suporte.', ready: false }, { status: 503 })
 
-export async function GET() {
-  const store = await getCurrentStore()
-  if (!store) return NextResponse.json({ error: 'Não autorizado' }, { status: 401 })
-  if (!hasAccess(store)) return NextResponse.json({ error: 'Acesso da loja inativo' }, { status: 403 })
-  const db = await supabaseServer()
+export async function GET(req: NextRequest) {
+  const context = await getStoreApiContext(req)
+  if (context.response) return context.response
+  const { store } = context
+  const db = context.db
   const [settings, products, categories] = await Promise.all([
     db.from('storefront_settings').select('draft, published, revision').eq('store_id', store.id).maybeSingle(),
     db.from('products').select('id, name, price, description, image_url, category_id, sold_out').eq('store_id', store.id).eq('active', true).order('sort_order').order('name'),
@@ -31,15 +31,15 @@ export async function GET() {
 }
 
 export async function PUT(req: NextRequest) {
-  const store = await getCurrentStore()
-  if (!store) return NextResponse.json({ error: 'Não autorizado' }, { status: 401 })
-  if (!hasAccess(store)) return NextResponse.json({ error: 'Acesso da loja inativo' }, { status: 403 })
+  const context = await getStoreApiContext(req)
+  if (context.response) return context.response
+  const { store } = context
   const body = await req.json().catch(() => null)
   if (!body || !['draft', 'publish'].includes(body.action) || !Number.isSafeInteger(body.revision) || body.revision < 0 || body.revision >= 2147483647) return NextResponse.json({ error: 'Requisição inválida.' }, { status: 400 })
   let theme
   try { theme = parseStorefrontTheme(body.theme) }
   catch (e) { if (e instanceof StorefrontThemeError) return NextResponse.json({ error: e.message }, { status: 400 }); throw e }
-  const db = await supabaseServer()
+  const db = context.db
   const patch = { draft: theme, revision: body.revision + 1, updated_at: new Date().toISOString(), ...(body.action === 'publish' ? { published: theme } : {}) }
   // store_id vem da sessão; revisão evita sobrescrever alterações de outra aba.
   const { data, error } = body.revision === 0

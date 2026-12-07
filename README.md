@@ -20,6 +20,7 @@ Plataforma SaaS multi-lojista para o pequeno comércio brasileiro: o lojista mon
 - **Painel de vendas**: faturamento, ticket médio, conversão e gráfico de 6 meses.
 - **Modelo de assinatura**: teste de 60 dias → cobrança recorrente (Pix Automático/cartão) ou avulsa; acesso expirado é bloqueado em `/assinatura`.
 - **Admin da plataforma** (`/admin`): gestão de lojistas, planos, suspensão; link de acesso no menu só para contas admin.
+- **Cadastro assistido e implantação:** Admin cadastra o cliente, prepara dados/catálogo/aparência/cupons e envia convite para o lojista definir sua senha. Gerenciamento por loja, auditado, com pacote e valores privados de implantação/suporte. Requer migração `016` e configuração do Supabase Auth (ver `DEPLOY.md`).
 - **Documentação pública** (`/documentacao`) + rodapé institucional (Techvel Consulting) e botão flutuante de suporte no WhatsApp.
 
 ## Como funciona

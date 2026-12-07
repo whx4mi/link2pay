@@ -113,6 +113,18 @@ Sem a migração, a gestão e a validação de cupons informam ativação penden
 
 Validação local: `npm run test:coupons`, `npm run test:commerce`, `npm run test:security`, `npm run test:storefront` e `npm run build`. As dependências dos testes são simuladas; isso não comprova instalação das políticas no Postgres remoto ou funcionamento de pagamentos reais.
 
+## Cadastro assistido e implantação pelo Admin (016 — antes do push)
+
+1. No projeto Supabase **`kiljjvheasxinbzlguyd`**, com 008/009 e os campos de loja das fases anteriores instalados, execute `scripts/migrations/016-managed-onboarding.sql`. A migração adiciona apenas `store_service_profiles` (privada, só service_role) e a RPC de provisionamento. Produtos/temas/cupons continuam dependendo de suas migrações anteriores. O código de gerenciamento não muda o proprietário de lojas existentes.
+2. Confirme seu usuário **ativo com papel owner ou ops em `platform_admins`**. A RPC de cadastro exige a linha persistida; `ADMIN_EMAILS` sozinho não autoriza provisionar clientes.
+3. Configure `NEXT_PUBLIC_URL` com o domínio público HTTPS e, no **Supabase Auth → URL Configuration**, o Site URL correto e a URL exata de redirect `https://link2pay.vercel.app/definir-senha` (ou seu domínio). Para desenvolvimento, permita separadamente `http://localhost:3000/definir-senha`.
+4. Configure **SMTP do Supabase Auth** para envio a clientes reais. Os convites usam Supabase Auth, não `lib/email.ts`/Resend da aplicação. A credencial Resend da aplicação por si só não configura o SMTP do Supabase. Revise os templates Invite user e Reset password: preserve `{{ .ConfirmationURL }}` para o fluxo padrão. Templates personalizados também podem apontar para `/definir-senha?token_hash={{ .TokenHash }}&type=invite` ou `type=recovery` conforme o tipo, usando o domínio correto e sem expor esses links ao Admin. Consulte [convites](https://supabase.com/docs/reference/javascript/auth-admin-inviteuserbyemail), [templates](https://supabase.com/docs/guides/auth/auth-email-templates) e [redirects](https://supabase.com/docs/guides/auth/redirect-urls).
+5. Faça deploy. Em ambiente de teste, use **Admin → Cadastrar lojista**, confira que o convite ainda não foi enviado, prepare catálogo/dados/aparência/cupons e finalize em **Implantação → Enviar convite e entregar loja**. Verifique o e-mail em uma conta de teste, abertura do link, senha, login na loja correta, reenvio, expiração e isolamento entre duas lojas. Não usar clientes reais para testes automáticos.
+
+O cadastro cria Auth e depois executa uma transação para loja + serviço + trial + auditoria. Falha de banco compensa apenas a conta recém-criada. Falha de SMTP preserva a loja em preparação; o operador pode tentar o envio novamente. E-mail já cadastrado não é reaproveitado nem tem acesso redefinido pelo cadastro. Registros de implantação/suporte são valores comerciais informativos, cobrados à parte; não mudam assinatura nem métricas de receita do sistema.
+
+Validação local: `npm run test:admin-managed`, suítes de comércio/cupons/segurança/aparência e `npm run build`. A implementação foi exercitada com Next real e Supabase HTTP simulado, e a migração com PostgreSQL local em memória (incluindo transação e permissões). Isso não comprova aplicação na instância remota, configuração do SMTP, recebimento real de convite ou deploy na Vercel.
+
 ## Migração de segurança (obrigatória antes do deploy)
 
 Execute `scripts/migrations/012-security-hardening.sql` no SQL Editor do Supabase. Ela instala:

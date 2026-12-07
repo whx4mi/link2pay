@@ -1,4 +1,5 @@
 'use client'
+import { useStoreWorkspace } from '@/app/components/StoreWorkspace'
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { DIAS, type BusinessHours, type Faixa } from '@/lib/hours'
@@ -19,6 +20,7 @@ function normalizeSlug(s: string): string {
 }
 
 export default function Settings() {
+  const { managed, storeFetch, storeHref } = useStoreWorkspace()
   const router = useRouter()
   const [name, setName] = useState('')
   const [whatsapp, setWhatsapp] = useState('')
@@ -46,7 +48,7 @@ export default function Settings() {
   const [error, setError] = useState('')
 
   useEffect(() => {
-    fetch('/api/store')
+    storeFetch('/api/store')
       .then(r => r.json())
       .then(d => {
         if (d.store) {
@@ -79,7 +81,7 @@ export default function Settings() {
     setError('')
     const fd = new FormData()
     fd.append('file', file)
-    const res = await fetch('/api/products/upload', { method: 'POST', body: fd })
+    const res = await storeFetch('/api/products/upload', { method: 'POST', body: fd })
     setUploading('')
     const d = await res.json()
     if (res.ok && d.url) {
@@ -130,7 +132,7 @@ export default function Settings() {
     if (deliveryPricingAvailable) body.delivery_settings = delivery
     if (mpToken) body.mp_access_token = mpToken
     if (slug.trim()) body.slug = slug
-    const res = await fetch('/api/store', {
+    const res = await storeFetch('/api/store', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body)
@@ -148,16 +150,16 @@ export default function Settings() {
 
   return (
     <>
-      <nav className="nav">
+      {!managed && <nav className="nav">
         <div className="nav-logo">Link<span>2</span>Pay</div>
         <div className="nav-links">
           <a href="/dashboard">Dashboard</a>
           <a href="/orders">Pedidos</a>
-          <a href="/products">Produtos</a>
-          <a href="/settings">Config</a>
+          <a href={storeHref("/products")}>Produtos</a>
+          <a href={storeHref("/settings")}>Config</a>
           <button className="secondary" onClick={logout} style={{ padding: '6px 14px' }}>Sair</button>
         </div>
-      </nav>
+      </nav>}
 
       <div className="page" style={{ maxWidth: '560px' }}>
         <div className="mb-24">
@@ -236,7 +238,7 @@ export default function Settings() {
 
             <div className="card mb-16">
               <div style={{ fontWeight: 600, marginBottom: '4px' }}>Identidade da vitrine</div>
-              <a href="/settings/aparencia" style={{ display: 'inline-block', margin: '8px 0 16px' }}>Escolher modelo e personalizar a vitrine →</a>
+              <a href={storeHref("/settings/aparencia")} style={{ display: 'inline-block', margin: '8px 0 16px' }}>Escolher modelo e personalizar a vitrine →</a>
               <div className="text-muted" style={{ fontSize: '13px', marginBottom: '12px' }}>
                 Logo e capa aparecem na vitrine. Para personalizar as cores de um modelo publicado, use o editor de aparência.
               </div>

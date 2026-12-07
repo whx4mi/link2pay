@@ -19,7 +19,8 @@ export default function LoginPage() {
     })
     setLoading(false)
     if (res.ok) {
-      router.push('/dashboard')
+      const data = await res.json()
+      router.push(data.redirect_to === '/admin' ? '/admin' : '/dashboard')
     } else {
       const d = await res.json()
       setError(d.error || 'Erro ao fazer login')

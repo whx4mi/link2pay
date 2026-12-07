@@ -8,9 +8,16 @@ import { hasAccess, uniqueSlug, slugify, trialEndISO } from '@/lib/store'
 import { isStoreSegment } from '@/lib/segments'
 import { parseDeliverySettings, DeliveryValidationError } from '@/lib/delivery'
 import { isMissingColumnError } from '@/lib/schemaCompatibility'
+import { getStoreApiContext, managedStoreId } from '@/lib/storeApiContext'
 
 // Retorna a loja do usuário logado (ou null).
-export async function GET() {
+export async function GET(req: NextRequest) {
+  if (managedStoreId(req) !== null) {
+    const context = await getStoreApiContext(req)
+    if (context.response) return context.response
+    const { mp_access_token_enc, ...safe } = context.store
+    return NextResponse.json({ store: { ...safe, has_mp_token: !!mp_access_token_enc, delivery_pricing_available: Object.prototype.hasOwnProperty.call(safe, 'delivery_settings') }, is_admin: true, admin_role: context.admin!.role, managed: true }, { headers: { 'Cache-Control': 'no-store' } })
+  }
   const supabase = await supabaseServer()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return NextResponse.json({ error: 'Não autorizado' }, { status: 401 })
@@ -26,8 +33,10 @@ export async function GET() {
 
 // Cria ou atualiza a loja do usuário (criptografa o token MP).
 export async function POST(req: NextRequest) {
-  const supabase = await supabaseServer()
-  const { data: { user } } = await supabase.auth.getUser()
+  const context = managedStoreId(req) !== null ? await getStoreApiContext(req) : null
+  if (context?.response) return context.response
+  const supabase = context?.db ?? await supabaseServer()
+  const user = context ? { id: context.store.owner_id } : (await supabase.auth.getUser()).data.user
   if (!user) return NextResponse.json({ error: 'Não autorizado' }, { status: 401 })
 
   const body = await req.json()
@@ -84,13 +93,16 @@ export async function POST(req: NextRequest) {
     fields.business_hours = business_hours && typeof business_hours === 'object' ? business_hours : null
   }
 
-  const { data: existing } = await supabase
+  const { data: ownStore, error: lookupError } = context ? { data: context.store, error: null } : await supabase
     .from('stores')
     .select('id, slug, plan, pro_until, suspended')
     .eq('owner_id', user.id)
     .maybeSingle()
 
-  if (existing && !hasAccess(existing)) {
+  if (lookupError) return NextResponse.json({ error: 'Não foi possível carregar a loja.' }, { status: 503 })
+  const existing = ownStore
+
+  if (existing && !context?.admin && !hasAccess(existing)) {
     return NextResponse.json({ error: 'Acesso da loja inativo' }, { status: 403 })
   }
 
