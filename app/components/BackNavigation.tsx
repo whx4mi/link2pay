@@ -2,6 +2,7 @@
 import { useEffect, useRef } from 'react'
 import type { ReactNode } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
+import { isPlatformPath } from '@/lib/navigation'
 
 export function BackButton({ fallback = '/', children = 'Voltar', onClick, disabled = false }: { fallback?: string; children?: ReactNode; onClick?: () => void; disabled?: boolean }) {
   const router = useRouter()
@@ -11,14 +12,17 @@ export function BackButton({ fallback = '/', children = 'Voltar', onClick, disab
   </button>
 }
 
-function fallbackFor(path: string) {
+export function backFallbackFor(path: string) {
   const managed = path.match(/^(\/admin\/lojistas\/[^/]+)\/gerenciar(\/.*)?$/)
   if (managed) return managed[2] ? `${managed[1]}/gerenciar` : managed[1]
   if (path.startsWith('/settings/')) return '/settings'
   if (path.startsWith('/orders/')) return '/orders'
+  if (path.startsWith('/products/')) return '/products'
   if (path.startsWith('/dashboard/')) return '/dashboard'
   if (path.startsWith('/admin/lojistas/') && path.endsWith('/ver')) return path.slice(0, -4)
+  if (path.startsWith('/admin/lojistas/')) return '/admin/lojistas'
   if (path.startsWith('/admin/')) return '/admin'
+  if (path === '/admin') return '/admin/lojistas'
   if (['/settings', '/orders', '/products', '/new-order', '/assinatura'].includes(path)) return '/dashboard'
   return '/'
 }
@@ -46,7 +50,7 @@ export default function BackNavigation({ children }: { children: ReactNode }) {
 
   const storefront = pathname.startsWith('/loja/')
   return <>
-    {pathname !== '/' && !storefront && <nav className="back-navigation" aria-label="Retornar à página anterior"><BackButton fallback={fallbackFor(pathname)} /></nav>}
+    {pathname !== '/' && !storefront && !isPlatformPath(pathname) && <nav className="back-navigation" aria-label="Retornar à página anterior"><BackButton fallback={backFallbackFor(pathname)} /></nav>}
     {children}
   </>
 }

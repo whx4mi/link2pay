@@ -1,0 +1,17 @@
+'use client'
+import { useState } from 'react'
+import ModuleHeader, { ModuleState } from '@/app/components/platform/ModuleHeader'
+import { useAdminData } from './useAdminData'
+import { date, money } from './format'
+interface Service { store_id: string; name: string; package: string; setup_fee: number; support_monthly_fee: number; status: string; invited_at: string | null; delivered_at: string | null }
+export default function Implementations() {
+  const { data, loading, error, refresh } = useAdminData<{ services: Service[] }>('/api/admin/services')
+  const [status, setStatus] = useState('all'), [query, setQuery] = useState('')
+  const services = (data?.services || []).filter(s => (status === 'all' || s.status === status) && s.name.toLowerCase().includes(query.trim().toLowerCase()))
+  return <main className="page"><ModuleHeader title="Implantação e suporte" description="Organize a preparação das lojas e acompanhe os serviços contratados em um só módulo." actions={<a className="module-primary" href="/admin/lojistas/novo">+ Cadastrar lojista</a>} /><ModuleState loading={loading} error={error} retry={refresh} />{data && !loading && !error && <>
+    <div className="stat-grid"><div className="stat-card"><div className="label">Em preparação</div><div className="value">{data.services.filter(s => s.status === 'preparing').length}</div></div><div className="stat-card"><div className="label">Entregas registradas</div><div className="value">{data.services.filter(s => s.status === 'delivered').length}</div></div><div className="stat-card"><div className="label">Com suporte contínuo</div><div className="value">{data.services.filter(s => s.package === 'setup_support').length}</div></div></div>
+    <div className="module-filters"><div className="field"><label htmlFor="service-search">Buscar loja</label><input id="service-search" type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Nome da loja" /></div><div className="field"><label htmlFor="service-filter">Etapa</label><select id="service-filter" value={status} onChange={e => setStatus(e.target.value)}><option value="all">Todas</option><option value="preparing">Em preparação</option><option value="delivered">Entregues</option></select></div></div>
+    {services.length === 0 ? <section className="card module-empty"><strong>Nenhum atendimento nesta seleção</strong><p>Cadastros assistidos aparecem aqui para acompanhamento.</p></section> : <div className="card module-table-card"><div className="module-table-wrap"><table className="module-table"><thead><tr><th>Loja</th><th>Etapa</th><th>Serviço</th><th>Valores combinados</th><th /></tr></thead><tbody>{services.map(s => <tr key={s.store_id}><td><a href={`/admin/lojistas/${s.store_id}`}><strong>{s.name}</strong></a><small>Último convite: {date(s.invited_at)}</small></td><td><span className={`badge ${s.status === 'delivered' ? 'paid' : 'pending'}`}>{s.status === 'delivered' ? 'Entregue' : 'Em preparação'}</span></td><td>{s.package === 'setup_support' ? 'Implantação + suporte' : 'Implantação'}</td><td>{money(s.setup_fee)}<small>Suporte: {money(s.support_monthly_fee)}/mês</small></td><td><a className="module-secondary" href={`/admin/lojistas/${s.store_id}/gerenciar`}>Abrir atendimento →</a></td></tr>)}</tbody></table></div></div>}
+    <p className="text-muted mt-24">Valores de serviços são registros comerciais. A cobrança é combinada separadamente da assinatura do Link2Pay.</p>
+  </>}</main>
+}

@@ -20,25 +20,10 @@ export default function Orders() {
       .then(data => { setOrders(Array.isArray(data) ? data : []); setLoading(false) })
   }, [])
 
-  async function logout() {
-    await fetch('/api/auth/logout', { method: 'POST' })
-    router.push('/login')
-  }
-
   const filtered = filter === 'all' ? orders : orders.filter(o => o.status === filter)
 
   return (
     <>
-      <nav className="nav">
-        <div className="nav-logo">Link<span>2</span>Pay</div>
-        <div className="nav-links">
-          <a href="/dashboard">Dashboard</a>
-          <a href="/orders">Pedidos</a>
-          <a href="/products">Produtos</a>
-          <a href="/settings">Config</a>
-          <button className="secondary" onClick={logout} style={{ padding: '6px 14px' }}>Sair</button>
-        </div>
-      </nav>
 
       <div className="page">
         <div className="flex justify-between items-center mb-24">

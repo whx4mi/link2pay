@@ -49,6 +49,12 @@ Ao fim do teste, você assina pelo próprio painel: **cobrança automática** (P
 - **Avisos prontos** ao cliente por WhatsApp e e-mail.
 - **Painel de vendas** com faturamento, ticket médio e conversão.
 
+## Navegação do painel
+
+O menu lateral organiza o trabalho em **Visão geral, Pedidos, Entregas, Catálogo, Configurações e Assinatura**. No celular, use o botão de menu no topo. Perfil e saída ficam no canto superior; documentação e suporte ficam no menu.
+
+Em **Catálogo**, consulte e busque produtos. **Novo produto** abre o cadastro separado; **Editar** abre o item escolhido. As categorias têm sua própria tela. Em **Configurações**, as abas separam Dados, Identidade (logo/capa), Pedidos e entrega (horários/frete), Pagamentos (Mercado Pago), Aparência e Cupons. Salvar uma seção preserva os dados das outras.
+
 ## Loja preparada pela equipe
 
 Além do cadastro por conta própria, a equipe pode cadastrar sua loja e preparar catálogo, identidade, entrega e cupons para você. Quando estiver pronta, você recebe um convite no seu e-mail para **definir a própria senha** e entrar no painel. A loja fica vinculada à sua conta. Se o link expirar, solicite novo envio; se sua conta já estiver ativada, o acesso chega como recuperação de senha.

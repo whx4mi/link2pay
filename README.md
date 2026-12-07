@@ -4,6 +4,8 @@ Plataforma SaaS multi-lojista para o pequeno comércio brasileiro: o lojista mon
 
 ## Funcionalidades
 
+- **Painéis por módulos:** navegação lateral para Admin e lojista, menu móvel, catálogo e configurações separados por tarefa. Organização do código e contratos em [docs/ARQUITETURA-PLATAFORMA.md](docs/ARQUITETURA-PLATAFORMA.md).
+
 - **Multi-lojista** com Supabase Auth — cada loja isolada por RLS.
 - **Onboarding**: cadastro da loja + **segmento** (food/moda/serviços/outros) + Access Token do Mercado Pago (criptografado, AES-256-GCM).
 - **Cardápio/catálogo digital**: produtos com **categorias, foto, descrição e "esgotado"**; ordenação. Textos do painel adaptam ao segmento.

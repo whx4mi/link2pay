@@ -55,10 +55,6 @@ export default function Equipe() {
 
   return (
     <>
-      <nav className="nav">
-        <div className="nav-logo">Link<span>2</span>Pay <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>admin</span></div>
-        <div className="nav-links"><a href="/admin">← Voltar</a></div>
-      </nav>
       <div className="page">
         <div className="mb-24">
           <h1 style={{ fontSize: '22px', fontWeight: 700 }}>Equipe da plataforma</h1>

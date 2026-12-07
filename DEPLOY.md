@@ -113,6 +113,12 @@ Sem a migração, a gestão e a validação de cupons informam ativação penden
 
 Validação local: `npm run test:coupons`, `npm run test:commerce`, `npm run test:security`, `npm run test:storefront` e `npm run build`. As dependências dos testes são simuladas; isso não comprova instalação das políticas no Postgres remoto ou funcionamento de pagamentos reais.
 
+## Navegação modular — reorganização de 7/dez/2026
+
+Esta reorganização não cria migração. Após publicar, o Admin inicia na visão geral e encontra clientes em `/admin/lojistas`, implantação em `/admin/implantacoes`, assinaturas, relatórios e auditoria nos módulos próprios. Alterações de plano/acesso ficam na ficha do cliente. O lojista passa a usar menu lateral e configurações por seção; o token MP fica em `/settings/pagamentos`, horários/frete em `/settings/operacao` e logo/capa em `/settings/identidade`. Rotas antigas de catálogo, aparência, cupons, pedidos e checkout são preservadas. A migração 016 e o SMTP continuam sendo pré-requisitos do cadastro assistido abaixo, quando ainda não instalados.
+
+Validar navegação desktop/celular, perfil de suporte sem opções de escrita, cadastro de produto/categoria e gravação independente de cada seção. Ver `docs/ARQUITETURA-PLATAFORMA.md`.
+
 ## Cadastro assistido e implantação pelo Admin (016 — antes do push)
 
 1. No projeto Supabase **`kiljjvheasxinbzlguyd`**, com 008/009 e os campos de loja das fases anteriores instalados, execute `scripts/migrations/016-managed-onboarding.sql`. A migração adiciona apenas `store_service_profiles` (privada, só service_role) e a RPC de provisionamento. Produtos/temas/cupons continuam dependendo de suas migrações anteriores. O código de gerenciamento não muda o proprietário de lojas existentes.

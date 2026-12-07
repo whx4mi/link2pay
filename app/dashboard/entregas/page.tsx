@@ -57,13 +57,6 @@ export default function Entregas() {
 
   return (
     <>
-      <nav className="nav">
-        <div className="nav-logo">Link<span>2</span>Pay</div>
-        <div className="nav-links">
-          <a href="/dashboard">Painel</a>
-          <a href="/orders">Pedidos</a>
-        </div>
-      </nav>
       <div className="page">
         <div className="mb-24">
           <h1 style={{ fontSize: '22px', fontWeight: 700 }}>Despacho de entregas</h1>

@@ -65,13 +65,6 @@ export default function OrderDetail() {
 
   return (
     <>
-      <nav className="nav">
-        <div className="nav-logo">Link<span>2</span>Pay</div>
-        <div className="nav-links">
-          <a href="/dashboard">Dashboard</a>
-          <a href="/orders">← Pedidos</a>
-        </div>
-      </nav>
 
       <div className="page" style={{ maxWidth: '680px' }}>
         {returnStatus === 'success' && order.status !== 'paid' && (

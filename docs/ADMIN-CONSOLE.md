@@ -1,5 +1,11 @@
 # Admin Console — Painel de Operador da Plataforma
 
+## Organização modular implementada — 7/dez/2026
+
+O console agora usa layout próprio com navegação lateral e módulos Visão geral, Lojistas, Implantação e suporte, Assinaturas, Relatórios, Auditoria e Equipe. A visão geral resume indicadores; diretório, busca e filtros ficam em `/admin/lojistas`. As alterações de acesso ficam dentro da ficha do cliente em um formulário único, com validação e auditoria antes da escrita. Relatórios concentram as exportações e indicadores de atividade. Cadastro/implantação são restritos a owner/ops e equipe a owner.
+
+Os componentes de cada área estão em `app/features/admin`, com estrutura visual em `app/components/platform`. Catálogo e configurações reutilizados no gerenciamento foram separados em módulos e rotas por tarefa. A especificação original abaixo permanece como histórico das propostas; o estado atual e os contratos estão em [ARQUITETURA-PLATAFORMA.md](ARQUITETURA-PLATAFORMA.md).
+
 ## Cadastro assistido e gerenciamento implementados — 7/dez/2026
 
 O estado abaixo descreve a implementação local. As seções posteriores conservam a especificação original e incluem propostas ainda não implementadas.

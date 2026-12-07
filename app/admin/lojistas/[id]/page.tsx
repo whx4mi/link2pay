@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react'
 import { useParams } from 'next/navigation'
 import { segmentLabel } from '@/lib/segments'
+import StoreAccessPanel from '@/app/features/admin/StoreAccessPanel'
 
 function brl(v: number) { return v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) }
 function dt(s: string) { return new Date(s).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' }) }
@@ -52,10 +53,6 @@ export default function Ficha() {
 
   return (
     <>
-      <nav className="nav">
-        <div className="nav-logo">Link<span>2</span>Pay <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>admin</span></div>
-        <div className="nav-links"><a href="/admin">← Voltar</a></div>
-      </nav>
       <div className="page">
         {loading ? (
           <div className="text-muted" style={{ textAlign: 'center', padding: '40px' }}>Carregando...</div>
@@ -97,6 +94,8 @@ export default function Ficha() {
               <Row k="Suspenso" v={d0.store.suspended ? 'sim' : 'não'} />
               <Row k="Cadastro" v={d(d0.store.created_at)} />
             </div>
+
+            {d0.can_manage && <StoreAccessPanel storeId={id} onUpdated={load} />}
 
             {/* Notas */}
             <div className="card mb-16">

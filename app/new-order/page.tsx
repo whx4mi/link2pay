@@ -93,14 +93,6 @@ export default function NewOrder() {
   if (result) {
     return (
       <>
-        <nav className="nav">
-          <div className="nav-logo">Link<span>2</span>Pay</div>
-          <div className="nav-links">
-            <a href="/dashboard">Dashboard</a>
-            <a href="/orders">Pedidos</a>
-            <a href="/products">Produtos</a>
-          </div>
-        </nav>
         <div className="page" style={{ maxWidth: '600px' }}>
           <div className="success-banner">
             <h2>✅ Link gerado!</h2>
@@ -152,13 +144,6 @@ export default function NewOrder() {
 
   return (
     <>
-      <nav className="nav">
-        <div className="nav-logo">Link<span>2</span>Pay</div>
-        <div className="nav-links">
-          <a href="/dashboard">Dashboard</a>
-          <a href="/orders">Pedidos</a>
-        </div>
-      </nav>
 
       <div className="page" style={{ maxWidth: '700px' }}>
         <div className="mb-24">

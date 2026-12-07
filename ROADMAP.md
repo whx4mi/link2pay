@@ -122,6 +122,14 @@ Não construir no escuro. O seletor de segmento indica a prioridade.
 - **Roupas/acessórios:** variação tamanho/cor + controle de estoque.
 - **Serviços/salão:** sinal de agendamento (integra **AgendaOnline**).
 
+### Painéis e organização modular — implementação local (7/dez/2026)
+
+- Layout compartilhado e áreas separadas para Admin e lojista, navegação lateral, gaveta móvel, perfil e ajuda integrados.
+- Admin dividido em Visão geral / Lojistas / Implantação e suporte / Assinaturas / Relatórios / Auditoria / Equipe. Busca e paginação visual de clientes; controles de acesso dentro da ficha.
+- Catálogo separado em listagem, categorias e editor por produto; configurações em dados, identidade, operação, pagamentos, aparência e cupons. Escrita parcial preserva campos omitidos de outras seções.
+- Código por domínio em `app/features/{admin,catalog,store}`; rotas pequenas, componentes comuns em `app/components/platform` e mapa de navegação em `lib/navigation.ts`. Gerenciamento administrativo reutiliza os mesmos módulos.
+- Sem nova migração. Ver `docs/ARQUITETURA-PLATAFORMA.md` para contratos e evolução da paginação/agregação no servidor.
+
 ### Cadastro assistido e serviço de implantação — implementação local (7/dez/2026)
 
 - Owner/ops pode cadastrar lojista e preparar sua loja sem definir a senha do cliente; convite é enviado na entrega. Conta e propriedade separadas do operador.
@@ -175,7 +183,7 @@ O segmento recomenda um modelo, sem impedir outra escolha. Trocar modelo preserv
 
 ### Console Admin — pendências (evoluções do que foi entregue)
 - **Gate por papel no middleware:** hoje o middleware só checa admin ativo (sim/não); o papel (`owner`/`ops`/`suporte`) é validado apenas na camada de API. "Ver como lojista" não tem gate de papel (qualquer admin ativo abre — mitigado por ser read-only).
-- **Ações de plano na ficha:** grant/revoke/suspender/definir validade só existem na **lista** `/admin`, não na ficha do lojista.
+- **Ações de acesso na ficha implementadas:** formulário único com validação e auditoria; lista de lojistas e visão geral ficam concentradas em consulta e navegação.
 - **Métricas:** `range` é fixo (ignora `?range=`); faltam ARPU/LTV e render de `adocao`/`bySource` (calculados na API, não exibidos). Sem Chart.js (mini-barras em CSS) nem relatório mensal além dos 3 CSVs.
 - **Seed do 1º admin** é manual (INSERT comentado na migração 008) — garantir o bootstrap via `ADMIN_EMAILS` até a UI de equipe existir.
 

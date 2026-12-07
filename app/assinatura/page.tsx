@@ -28,11 +28,6 @@ export default function Assinatura() {
       .catch(() => setLoading(false))
   }, [])
 
-  async function logout() {
-    await fetch('/api/auth/logout', { method: 'POST' })
-    router.push('/login')
-  }
-
   // Chama a rota de billing e redireciona para o checkout do Mercado Pago.
   async function go(path: string) {
     setBusy(path)
@@ -64,13 +59,6 @@ export default function Assinatura() {
 
   return (
     <>
-      <nav className="nav">
-        <div className="nav-logo">Link<span>2</span>Pay</div>
-        <div className="nav-links">
-          {a?.active && <a href="/dashboard">← Painel</a>}
-          <button className="secondary" onClick={logout} style={{ padding: '6px 14px' }}>Sair</button>
-        </div>
-      </nav>
 
       <div className="page" style={{ maxWidth: '560px', marginTop: '32px' }}>
         {loading || !a ? (

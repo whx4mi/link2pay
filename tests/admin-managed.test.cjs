@@ -18,12 +18,13 @@ function harness() {
       let fields = '*', patch, mode = 'read', filters = {}, head = false, limit
       const q = {
         select(v, options) { fields = v; head = options?.head; return q },
-        eq(k, v) { filters[k] = v; return q }, order() { return q }, limit(n) { limit = n; return q },
+        eq(k, v) { filters[k] = v; return q }, order() { return q }, limit(n) { limit = n; return q }, gte() { return q },
         insert(v) { mode = 'insert'; patch = v; return q }, update(v) { mode = 'update'; patch = v; return q }, delete() { mode = 'delete'; return q },
         maybeSingle: () => execute(true), single: () => execute(true), then: resolve => execute(false).then(resolve),
       }
       async function execute(single) {
         if ((h.missingProfile && table === 'store_service_profiles') || (h.auditError && table === 'admin_audit_log')) return { data: null, error: { code: '42P01', message: 'test unavailable' } }
+        if (h.tableError === table) return { data: null, error: { code: 'TEST', message: 'test unavailable' } }
         assert.ok(table in h.rows, table)
         const matches = r => Object.entries(filters).every(([k, v]) => r[k] === v)
         let rows = h.rows[table].filter(matches)
@@ -50,6 +51,7 @@ function harness() {
       updateUser: async patch => { h.sessionUpdates.push(patch); return { data: { user }, error: null } },
       resetPasswordForEmail: async (email, options) => { h.recovery++; h.lastRedirect = options.redirectTo; return { error: h.mailError ?? null } },
       admin: {
+        listUsers: async () => ({ data: { users: [] }, error: null }),
         createUser: async attrs => { h.authCreates++; h.lastUserAttrs = attrs; if (h.duplicateEmail) return { data: {}, error: { code: 'email_exists', status: 422 } }; const created = { ...user, id: require('node:crypto').randomUUID(), email: attrs.email }; h.users.set(created.id, created); return { data: { user: created }, error: null } },
         deleteUser: async id => { h.deletedUsers.push(id); h.users.delete(id); return { error: null } },
         getUserById: async () => ({ data: { user: { ...user, email_confirmed_at: h.confirmed ? '2026-12-07' : undefined } }, error: null }),
@@ -78,12 +80,21 @@ function harness() {
   const service = load(path.join(root, 'app/api/admin/stores/[id]/service/route.ts'))
   const password = load(path.join(root, 'app/api/auth/password/route.ts'))
   const ordinaryProducts = load(path.join(root, 'app/api/products/route.ts'))
+  const access = load(path.join(root, 'app/api/admin/stores/route.ts'))
+  const services = load(path.join(root, 'app/api/admin/services/route.ts'))
+  const audit = load(path.join(root, 'app/api/admin/audit/route.ts'))
+  const metrics = load(path.join(root, 'app/api/admin/metrics/route.ts'))
   async function response(result) { result = await result; return { status: result.status, body: await result.json() } }
   h.manage = (resource, method = 'GET', body = {}, target = A) => response(manage[method]({ method, url: `https://example.test/api/admin/stores/${target}/manage/${resource}`, json: async () => body, headers: new Headers() }, { params: Promise.resolve({ id: target, path: resource.split('/') }) }))
   h.create = body => response(onboard.POST({ json: async () => body }))
   h.service = (body, method = 'POST') => response(service[method]({ json: async () => body }, { params: Promise.resolve({ id: A }) }))
   h.password = value => response(password.POST({ json: async () => ({ password: value, user_id: A }) }))
   h.ordinaryProducts = () => response(ordinaryProducts.GET({ url: `https://example.test/api/products?store_id=${A}`, headers: new Headers({ 'x-store-id': A }) }))
+  h.access = body => response(access.POST({ json: async () => body }))
+  h.services = () => response(services.GET())
+  h.audit = () => response(audit.GET())
+  h.stores = () => response(access.GET())
+  h.metrics = () => response(metrics.GET())
   return h
 }
 const customer = () => ({ name: 'Loja assistida', email: ' Cliente@exemplo.test ', slug: 'loja-assistida', segment: 'outros', whatsapp: '', package: 'setup_support', setup_fee: 300, support_monthly_fee: 99.9, notes: 'Implantação combinada' })
@@ -200,4 +211,61 @@ test('falha de SMTP não marca entrega; serviço não altera valores de assinatu
   assert.equal((await h.password('uma-senha-forte')).status, 200)
   assert.equal(h.sessionUpdates[0].password, 'uma-senha-forte')
   assert.equal(Object.hasOwn(h.sessionUpdates[0], 'user_id'), false)
+})
+
+test('configurações por seção preservam nome, contato, token e demais módulos omitidos', async () => {
+  const h = harness(), store = h.rows.stores[0]
+  store.whatsapp = '5545999999999'; store.notify_email = 'loja@example.test'
+  assert.equal((await h.manage('store', 'POST', { logo_url: 'https://example.test/logo.png', accent_color: '#00e096' })).status, 200)
+  assert.equal(store.name, 'target')
+  assert.equal(store.whatsapp, '5545999999999')
+  assert.equal(store.notify_email, 'loja@example.test')
+  assert.equal(store.mp_access_token_enc, 'PRIVATE')
+  assert.equal((await h.manage('store', 'POST', { selfservice_enabled: false })).status, 200)
+  assert.equal(store.logo_url, 'https://example.test/logo.png')
+  assert.equal((await h.manage('store', 'POST', { mp_access_token: 'fornecido-pelo-lojista' })).status, 200)
+  assert.equal(store.mp_access_token_enc, 'ENCRYPTED_TEST')
+  assert.equal(store.notify_email, 'loja@example.test')
+  assert.equal((await h.manage('store', 'POST', { name: '' })).status, 400)
+})
+
+test('gestão de acesso recusa ações/dias inválidos e falha de auditoria sem alterar a loja', async () => {
+  const h = harness(), store = h.rows.stores[0]
+  for (const body of [{ action: 'desconhecida', days: 30 }, { action: 'grant', days: -1 }, { action: 'grant', days: 1.5 }, { action: 'grant', days: 3651 }, { action: 'set_until', until: '2026-02-30' }]) assert.equal((await h.access({ storeId: A, ...body })).status, 400)
+  assert.equal(store.plan, 'pro')
+  assert.equal(store.pro_until, '2099-01-01')
+  h.auditError = true
+  assert.equal((await h.access({ storeId: A, action: 'revoke' })).status, 503)
+  assert.equal(store.plan, 'pro')
+  h.auditError = false
+  assert.equal((await h.access({ storeId: A, action: 'set_until', until: '2026-12-31' })).status, 200)
+  assert.equal(store.pro_until, '2027-01-01T02:59:59.999Z')
+  h.admin.role = 'suporte'
+  assert.equal((await h.access({ storeId: A, action: 'grant', days: 30 })).status, 403)
+})
+
+test('módulos administrativos limitam serviços por papel e não expõem notas ou metadados na auditoria', async () => {
+  const h = harness()
+  h.rows.store_service_profiles.push({ store_id: A, package: 'setup', setup_fee: 300, notes: 'PRIVATE-NOTE', status: 'preparing' })
+  const services = await h.services()
+  assert.equal(services.status, 200)
+  assert.equal(services.body.services[0].name, 'target')
+  assert.equal(JSON.stringify(services.body).includes('PRIVATE-NOTE'), false)
+  h.rows.admin_audit_log.push({ id: P, action: 'grant', target_store: A, meta: { private: 'PRIVATE-META' } })
+  assert.equal(JSON.stringify((await h.audit()).body).includes('PRIVATE-META'), false)
+  h.admin.role = 'suporte'
+  assert.equal((await h.services()).status, 403)
+  assert.equal((await h.audit()).status, 200)
+  h.admin = null
+  assert.equal((await h.audit()).status, 403)
+})
+
+test('falha de banco no diretório e indicadores retorna indisponibilidade, sem fingir lojas vazias ou receita zero', async () => {
+  const h = harness()
+  h.tableError = 'stores'
+  assert.equal((await h.stores()).status, 503)
+  assert.equal((await h.metrics()).status, 503)
+  h.tableError = 'orders'
+  assert.equal((await h.stores()).status, 503)
+  assert.equal((await h.metrics()).status, 503)
 })

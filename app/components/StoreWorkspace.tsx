@@ -19,7 +19,10 @@ export function useStoreWorkspace() {
       if (!/^\/api\/(store|products(?:\/[^?]*)?|categories(?:\/[^?]*)?|storefront|coupons|orders)(\?|$)/.test(path)) throw new Error('Operação indisponível no gerenciamento da loja.')
       return fetch(`/api/admin/stores/${encodeURIComponent(id)}/manage/${path.slice(5)}`, init)
     }
-    const storeHref = (path: string) => ({ '/settings': `${base}/dados`, '/settings/aparencia': `${base}/aparencia`, '/settings/cupons': `${base}/cupons`, '/products': `${base}/produtos` }[path] || path)
+    const storeHref = (path: string) => {
+      const exact: Record<string, string> = { '/settings': `${base}/dados`, '/settings/identidade': `${base}/dados/identidade`, '/settings/operacao': `${base}/dados/operacao`, '/settings/pagamentos': `${base}/dados/pagamentos`, '/settings/aparencia': `${base}/aparencia`, '/settings/cupons': `${base}/cupons`, '/products': `${base}/produtos`, '/products/categorias': `${base}/categorias` }
+      return exact[path] || (path.startsWith('/products/') ? `${base}/produtos/${path.slice(10)}` : path)
+    }
     return { managed: true, storeFetch, storeHref }
   }, [id])
 }

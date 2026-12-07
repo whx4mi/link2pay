@@ -21,7 +21,6 @@ export default function Dashboard() {
   const [orders, setOrders] = useState<Order[]>([])
   const [loading, setLoading] = useState(true)
   const [accessDays, setAccessDays] = useState<number | null>(null)
-  const [isAdmin, setIsAdmin] = useState(false)
 
   useEffect(() => {
     fetch('/api/orders')
@@ -36,15 +35,9 @@ export default function Dashboard() {
       .then(d => {
         const u = d?.store?.pro_until
         if (u) setAccessDays(Math.max(0, Math.ceil((new Date(u).getTime() - Date.now()) / 86400000)))
-        setIsAdmin(!!d?.store?.is_admin || !!d?.is_admin)
       })
       .catch(() => {})
   }, [])
-
-  async function logout() {
-    await fetch('/api/auth/logout', { method: 'POST' })
-    router.push('/login')
-  }
 
   const paid = orders.filter(o => o.status === 'paid')
   const revenue = paid.reduce((a, o) => a + o.total, 0)
@@ -79,18 +72,6 @@ export default function Dashboard() {
 
   return (
     <>
-      <nav className="nav">
-        <div className="nav-logo">Link<span>2</span>Pay</div>
-        <div className="nav-links">
-          <a href="/dashboard">Dashboard</a>
-          <a href="/orders">Pedidos</a>
-          <a href="/dashboard/entregas">Entregas</a>
-          <a href="/products">Produtos</a>
-          <a href="/settings">Config</a>
-          {isAdmin && <a href="/admin" style={{ color: 'var(--accent)', fontWeight: 600 }}>Admin</a>}
-          <button className="secondary" onClick={logout} style={{ padding: '6px 14px' }}>Sair</button>
-        </div>
-      </nav>
 
       <div className="page">
         {accessDays != null && accessDays <= 21 && (
@@ -110,7 +91,7 @@ export default function Dashboard() {
         )}
         <div className="flex justify-between items-center mb-24">
           <div>
-            <h1 style={{ fontSize: '22px', fontWeight: 700 }}>Dashboard</h1>
+            <h1 style={{ fontSize: '26px', fontWeight: 700 }}>Visão geral</h1>
             <div className="text-muted" style={{ marginTop: '4px' }}>Visão geral dos seus pagamentos</div>
           </div>
           <button className="primary" onClick={() => router.push('/new-order')}>

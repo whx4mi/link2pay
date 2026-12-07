@@ -47,17 +47,15 @@ export async function POST(req: NextRequest) {
     business_hours,
     delivery_settings,
   } = body
-  if (!name) return NextResponse.json({ error: 'Nome da loja é obrigatório' }, { status: 400 })
+  if (name !== undefined && (typeof name !== 'string' || !name.trim() || name.length > 120)) return NextResponse.json({ error: 'Informe um nome válido para a loja (até 120 caracteres).' }, { status: 400 })
   if (segment !== undefined && !isStoreSegment(segment)) {
     return NextResponse.json({ error: 'Segmento inválido. Escolha uma das opções disponíveis.' }, { status: 400 })
   }
 
-  const fields: Record<string, unknown> = {
-    owner_id: user.id,
-    name,
-    whatsapp: whatsapp || null,
-    notify_email: notify_email || null
-  }
+  const fields: Record<string, unknown> = { owner_id: user.id }
+  if (name !== undefined) fields.name = name.trim()
+  if (whatsapp !== undefined) fields.whatsapp = whatsapp || null
+  if (notify_email !== undefined) fields.notify_email = notify_email || null
   if (delivery_settings !== undefined) {
     try { fields.delivery_settings = parseDeliverySettings(delivery_settings) }
     catch (error) {
@@ -101,6 +99,7 @@ export async function POST(req: NextRequest) {
 
   if (lookupError) return NextResponse.json({ error: 'Não foi possível carregar a loja.' }, { status: 503 })
   const existing = ownStore
+  if (!existing && !name) return NextResponse.json({ error: 'Nome da loja é obrigatório' }, { status: 400 })
 
   if (existing && !context?.admin && !hasAccess(existing)) {
     return NextResponse.json({ error: 'Acesso da loja inativo' }, { status: 403 })

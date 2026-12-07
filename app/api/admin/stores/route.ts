@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getAdminUser, hasRole } from '@/lib/admin'
 import { logAdmin } from '@/lib/adminAudit'
+import { auditManagement } from '@/lib/storeApiContext'
+import { parseAccessCommand, accessPatch, AdminAccessError } from '@/lib/adminAccess'
 import { logSubEvent } from '@/lib/subscription'
 import { supabaseAdmin } from '@/lib/supabase/admin'
 
@@ -9,18 +11,15 @@ export async function GET() {
   if (!admin) return NextResponse.json({ error: 'Acesso restrito' }, { status: 403 })
 
   const db = supabaseAdmin()
-  const { data: stores } = await db
-    .from('stores')
-    .select('id, name, slug, plan, pro_until, suspended, whatsapp, created_at, owner_id')
-    .order('created_at', { ascending: false })
-
+  const [storeResult, userResult, orderResult] = await Promise.all([
+    db.from('stores').select('id, name, slug, plan, pro_until, suspended, whatsapp, created_at, owner_id').order('created_at', { ascending: false }),
+    db.auth.admin.listUsers({ page: 1, perPage: 1000 }),
+    db.from('orders').select('store_id, status, total'),
+  ])
+  if (storeResult.error || userResult.error || orderResult.error) return NextResponse.json({ error: 'Não foi possível carregar os lojistas. Tente novamente.' }, { status: 503 })
+  const stores = storeResult.data, orders = orderResult.data
   const emails = new Map<string, string>()
-  const { data: usersData } = await db.auth.admin.listUsers({ page: 1, perPage: 1000 })
-  for (const u of usersData?.users ?? []) {
-    if (u.email) emails.set(u.id, u.email)
-  }
-
-  const { data: orders } = await db.from('orders').select('store_id, status, total')
+  for (const user of userResult.data?.users ?? []) if (user.email) emails.set(user.id, user.email)
   const agg = new Map<string, { count: number; paid: number; revenue: number }>()
   for (const o of orders ?? []) {
     if (!o.store_id) continue
@@ -50,50 +49,21 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Seu papel não permite esta ação.' }, { status: 403 })
   }
 
-  const { storeId, action, days, until } = await req.json()
-  if (!storeId) return NextResponse.json({ error: 'storeId obrigatório' }, { status: 400 })
+  let command
+  try { command = parseAccessCommand(await req.json().catch(() => null)) }
+  catch (e) { return NextResponse.json({ error: e instanceof AdminAccessError ? e.message : 'Requisição inválida.' }, { status: 400 }) }
+  const { storeId, action } = command
   const db = supabaseAdmin()
-
-  switch (action) {
-    case 'revoke':
-      await db.from('stores').update({ plan: 'free', pro_until: null }).eq('id', storeId)
-      await logAdmin(admin, 'revoke', storeId)
-      await logSubEvent(storeId, 'access_revoked', null, { by: admin.email })
-      return NextResponse.json({ ok: true })
-
-    case 'suspend':
-      await db.from('stores').update({ suspended: true }).eq('id', storeId)
-      await logAdmin(admin, 'suspend', storeId)
-      await logSubEvent(storeId, 'suspended', null, { by: admin.email })
-      return NextResponse.json({ ok: true })
-
-    case 'unsuspend':
-      await db.from('stores').update({ suspended: false }).eq('id', storeId)
-      await logAdmin(admin, 'unsuspend', storeId)
-      await logSubEvent(storeId, 'unsuspended', null, { by: admin.email })
-      return NextResponse.json({ ok: true })
-
-    case 'set_until': {
-      const d = new Date(until)
-      if (isNaN(d.getTime())) return NextResponse.json({ error: 'Data inválida' }, { status: 400 })
-      d.setHours(23, 59, 59, 0)
-      await db.from('stores').update({ plan: 'pro', pro_until: d.toISOString() }).eq('id', storeId)
-      await logAdmin(admin, 'set_until', storeId, { until: d.toISOString() })
-      return NextResponse.json({ ok: true, pro_until: d.toISOString() })
-    }
-
-    case 'grant':
-    default: {
-      const n = Number(days) || 30
-      const { data: store } = await db.from('stores').select('pro_until').eq('id', storeId).maybeSingle()
-      const base = store?.pro_until && new Date(store.pro_until) > new Date()
-        ? new Date(store.pro_until)
-        : new Date()
-      base.setDate(base.getDate() + n)
-      await db.from('stores').update({ plan: 'pro', pro_until: base.toISOString() }).eq('id', storeId)
-      await logAdmin(admin, 'grant', storeId, { days: n, pro_until: base.toISOString() })
-      await logSubEvent(storeId, 'access_granted', null, { by: admin.email, days: n })
-      return NextResponse.json({ ok: true, pro_until: base.toISOString() })
-    }
-  }
+  const { data: store, error: readError } = await db.from('stores').select('id, pro_until').eq('id', storeId).maybeSingle()
+  if (readError) return NextResponse.json({ error: 'Não foi possível consultar o acesso.' }, { status: 503 })
+  if (!store) return NextResponse.json({ error: 'Loja não encontrada.' }, { status: 404 })
+  const patch = accessPatch(command, store)
+  try { await auditManagement(admin, storeId, 'access_change_requested', { action, days: command.days, until: command.until }) }
+  catch { return NextResponse.json({ error: 'A auditoria está indisponível. Tente novamente.' }, { status: 503 }) }
+  const { error } = await db.from('stores').update(patch).eq('id', storeId)
+  if (error) return NextResponse.json({ error: 'Não foi possível atualizar o acesso da loja.' }, { status: 503 })
+  await logAdmin(admin, action, storeId, { days: command.days, until: patch.pro_until })
+  const event = action === 'revoke' ? 'access_revoked' : action === 'suspend' ? 'suspended' : action === 'unsuspend' ? 'unsuspended' : 'access_granted'
+  await logSubEvent(storeId, event, null, { by: admin.email, days: command.days, until: patch.pro_until })
+  return NextResponse.json({ ok: true, ...patch })
 }

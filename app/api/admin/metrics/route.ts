@@ -29,19 +29,15 @@ export async function GET() {
   const db = supabaseAdmin()
   const now = Date.now()
 
-  const { data: storesRaw } = await db
-    .from('stores')
-    .select('id, name, slug, plan, pro_until, suspended, segment, created_at, mp_subscription_id, mp_access_token_enc, selfservice_enabled, pay_on_delivery_enabled, open_amount_enabled')
-  const stores = (storesRaw ?? []) as StoreRow[]
-
-  const { data: ordersRaw } = await db.from('orders').select('store_id, status, total, created_at, source')
-  const orders = ordersRaw ?? []
-
-  const { data: subEvRaw } = await db
-    .from('subscription_events')
-    .select('type, amount, created_at')
-    .gte('created_at', new Date(now - 190 * DAY).toISOString())
-  const subEv = subEvRaw ?? []
+  const [storeResult, orderResult, eventResult] = await Promise.all([
+    db.from('stores').select('id, name, slug, plan, pro_until, suspended, segment, created_at, mp_subscription_id, mp_access_token_enc, selfservice_enabled, pay_on_delivery_enabled, open_amount_enabled'),
+    db.from('orders').select('store_id, status, total, created_at, source'),
+    db.from('subscription_events').select('type, amount, created_at').gte('created_at', new Date(now - 190 * DAY).toISOString()),
+  ])
+  if (storeResult.error || orderResult.error || eventResult.error) return NextResponse.json({ error: 'Não foi possível carregar os indicadores. Tente novamente.' }, { status: 503 })
+  const stores = (storeResult.data ?? []) as StoreRow[]
+  const orders = orderResult.data ?? []
+  const subEv = eventResult.data ?? []
 
   // ---- Bloco A: negócio (mensalidades) ----
   const buckets = { assinante: 0, trial: 0, expirada: 0, suspensa: 0 }
