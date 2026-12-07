@@ -91,6 +91,14 @@ Valide primeiro em banco de teste. O upgrade foi verificado localmente com banco
 
 Antes de commitar: `npm run test:security`, `npm run test:commerce` e `npm run build`. Após publicar, salve uma área de entrega nas configurações e confira a vitrine e um pedido de teste autorizado. As configurações existentes começam sem taxa por área até o lojista ativar o recurso.
 
+## Aparência e modelos da vitrine (014 — antes do push)
+
+No projeto Supabase **`kiljjvheasxinbzlguyd`**, execute o conteúdo completo de `scripts/migrations/014-storefront-themes.sql` no SQL Editor antes do push. A migração aditiva cria `storefront_settings` com rascunho, publicação, revisão e políticas RLS por dono; não altera produtos, pedidos ou colunas de `stores`. Solicita reload do schema automaticamente. O arquivo é reaplicável e deve ser validado primeiro em banco de teste. Sua execução remota não foi feita nesta entrega.
+
+Sem a tabela, as vitrines continuam no visual Original e o editor informa que aguarda ativação, sem simular salvamento. Após SQL + deploy, abra **Configurações → Aparência da vitrine** (`/settings/aparencia`), salve um rascunho e confirme que a vitrine pública não mudou. Publique e confira celular, categorias, preço e carrinho. Cada loja começa com o visual anterior até publicar uma escolha; nenhum tema é ativado globalmente.
+
+Validação local: `npm run test:storefront`, `npm run test:commerce`, `npm run test:security` e `npm run build`. Os testes de handlers usam dependências simuladas; não substituem validar políticas RLS em Postgres de teste com duas contas, leitura anônima negada e operações cruzadas entre lojas negadas. Não envie `.env.local` ou credenciais ao Git.
+
 As áreas são declaradas pelo cliente e conferidas pelo lojista no endereço; não há validação geográfica por coordenadas. O prazo é uma faixa informada pela loja, a partir da confirmação, e não uma previsão de GPS. Pedidos preservam taxa, nome da área e prazo da criação, mesmo quando a configuração muda.
 
 Para reverter o código, mantenha as colunas e os pedidos já gravados; não exclua dados como parte da reversão. Enquanto versões antigas estiverem em uso, desative as áreas na configuração para não anunciar regras que o checkout antigo desconhece.

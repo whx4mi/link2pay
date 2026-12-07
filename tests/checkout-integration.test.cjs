@@ -18,6 +18,7 @@ function harness() {
       const q = {
         select: value => { fields = value; return q }, eq: () => q,
         maybeSingle: async () => {
+          if (table === 'storefront_settings') return { data: state.themeRow ?? null, error: state.themeError ?? null }
           const optional = table === 'stores' ? 'delivery_settings' : 'delivery_fee'
           if (state.legacy && fields.includes(optional)) return { data: null, error: { code: '42703', message: `column ${table}.${optional} does not exist` } }
           return { data: table === 'orders' ? state.orders[0] : state.store, error: table === 'orders' ? state.orderError : state.storeError }
@@ -26,7 +27,7 @@ function harness() {
         order: () => q,
         then: resolve => resolve({ data: table === 'products' ? state.products : [], error: table === 'products' ? state.productError : state.eventsError }),
       }
-      assert.ok(['stores', 'products', 'orders', 'order_events', 'categories'].includes(table))
+      assert.ok(['stores', 'products', 'orders', 'order_events', 'categories', 'storefront_settings'].includes(table))
       return q
     },
     rpc: async () => ({ data: state.allowed, error: state.rateError }),

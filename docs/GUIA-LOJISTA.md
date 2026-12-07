@@ -49,6 +49,16 @@ Ao fim do teste, você assina pelo próprio painel: **cobrança automática** (P
 - **Avisos prontos** ao cliente por WhatsApp e e-mail.
 - **Painel de vendas** com faturamento, ticket médio e conversão.
 
+## Aparência da sua loja
+
+Em **Configurações → Aparência da vitrine**, escolha um ponto de partida: **Express** para conveniência, **Menu** para alimentação, **Atelier** para moda e produtos com foco nas fotos, **Studio** para serviços ou **Essencial** para catálogos gerais. Você pode usar qualquer modelo, independentemente do segmento. **Original** conserva a proposta escura inicial.
+
+Personalize cores, fontes, arredondamento, lista/grade, formato das fotos e textos. Mostre ou oculte fotos, descrições, navegação de categorias, capa e selo de funcionamento. Reordene apresentação, catálogo, sobre e contato; o catálogo permanece disponível. Nome, logo e capa são alterados nas configurações gerais; fotos e preços vêm do cadastro de produtos.
+
+Confira a **prévia de celular ou desktop**, com até 8 dos seus produtos reais e compra desativada. **Salvar rascunho** guarda o trabalho sem alterar a loja pública. Só **Publicar aparência** aplica o visual aos clientes. **Restaurar publicado na prévia** recupera o visual que está no ar para continuar editando. Para retornar ao modelo Original, escolha-o e publique.
+
+Trocar aparência preserva produtos, pedidos e configurações de cobrança/entrega. Ocultar o selo aberto/fechado mantém a regra dos horários de funcionamento. Se aparecer “aguarda ativação”, o responsável pela plataforma precisa concluir a instalação do editor.
+
 ## Conveniência, frete e acompanhamento
 
 Em **Configurações → Segmento**, escolha **Conveniência / Distribuidora** para ver exemplos de bebidas, gelo e petiscos no catálogo. Informe marca, volume e apresentação no nome/descrição: por exemplo, unidade de 350 ml ou pacote com 6 unidades. Categorias continuam sendo definidas por você.

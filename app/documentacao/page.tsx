@@ -140,6 +140,7 @@ export default function Documentacao() {
           <ul style={{ paddingLeft: 20, marginTop: 10 }}>
             <li style={liStyle}><strong>Link personalizado</strong> — escolha o final do endereço em Configurações.</li>
             <li style={liStyle}><strong>Identidade</strong> — adicione logo, capa e uma cor de destaque com a cara da sua loja.</li>
+            <li style={liStyle}><strong>Aparência da vitrine</strong> — em Configurações, escolha Express, Menu, Atelier, Studio, Essencial ou Original. Personalize cores, fonte, lista/grade, fotos, textos e ordem das seções. Confira seus produtos reais na prévia de celular/desktop. Salve um rascunho para continuar depois; só publicar altera a vitrine dos clientes.</li>
             <li style={liStyle}><strong>Pedido pela vitrine</strong> — ative o carrinho para o cliente montar o pedido, escolher <strong>entrega ou retirada</strong>, informar endereço e observações, e <strong>pagar online (Pix/cartão)</strong> ou <strong>pagar na entrega</strong>.</li>
             <li style={liStyle}><strong>Categorias e recompra</strong> — o cliente pode filtrar as categorias e repetir o último pedido deste dispositivo. Produtos indisponíveis são retirados e os preços atuais ficam disponíveis para revisão.</li>
             <li style={liStyle}><strong>Áreas e taxas de entrega</strong> — em Configurações, ative as áreas, cadastre bairros com suas taxas e informe pedido mínimo e prazo estimado. O mínimo considera os produtos; o checkout soma o frete separadamente. Retirada não tem frete nem mínimo de entrega.</li>

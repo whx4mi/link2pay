@@ -233,8 +233,9 @@ export default function Settings() {
 
             <div className="card mb-16">
               <div style={{ fontWeight: 600, marginBottom: '4px' }}>Identidade da vitrine</div>
+              <a href="/settings/aparencia" style={{ display: 'inline-block', margin: '8px 0 16px' }}>Escolher modelo e personalizar a vitrine →</a>
               <div className="text-muted" style={{ fontSize: '13px', marginBottom: '12px' }}>
-                Logo, capa e cor de destaque aparecem na sua vitrine pública.
+                Logo e capa aparecem na vitrine. Para personalizar as cores de um modelo publicado, use o editor de aparência.
               </div>
               <div className="field">
                 <label>Logo</label>

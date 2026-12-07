@@ -4,6 +4,7 @@ import { isStorePro, type Store } from '@/lib/store'
 import { isOpenNow, nextOpenLabel, type BusinessHours } from '@/lib/hours'
 import { parseDeliverySettings } from '@/lib/delivery'
 import { isMissingColumnError } from '@/lib/schemaCompatibility'
+import { isMissingThemeTable, readPublishedTheme } from '@/lib/storefrontTheme'
 
 // Sempre dinâmico: a vitrine deve refletir o catálogo em tempo real
 // (sem cache de fetch/rota do Next, que serviria dados desatualizados).
@@ -35,6 +36,9 @@ export async function GET(_req: Request, { params }: { params: Promise<{ slug: s
   if (!store || store.suspended) return NextResponse.json({ error: 'Não encontrado' }, { status: 404 })
 
   const pro = isStorePro(store)
+  const appearance = await db.from('storefront_settings').select('published').eq('store_id', store.id).maybeSingle()
+  if (appearance.error && !isMissingThemeTable(appearance.error)) return NextResponse.json({ error: 'Não foi possível carregar a aparência da loja. Tente novamente.' }, { status: 503 })
+  const theme = readPublishedTheme(appearance.data?.published, store.accent_color)
   let deliverySettings
   try { deliverySettings = parseDeliverySettings(store.delivery_settings) }
   catch {
@@ -96,6 +100,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ slug: s
       business_hours: store.business_hours ?? null,
       delivery_settings: deliverySettings,
       delivery_pricing_available: deliveryPricingAvailable,
+      storefront_theme: theme,
     },
     categories: categories ?? [],
     products: productsOut

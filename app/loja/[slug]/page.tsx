@@ -1,11 +1,13 @@
 'use client'
 import { useEffect, useMemo, useState } from 'react'
-import type { CSSProperties, ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import { normalizeStoreSegment, type StoreSegment } from '@/lib/segments'
 import { defaultDeliverySettings, quoteDelivery, type DeliverySettings } from '@/lib/delivery'
 import { calculateOrderAmounts } from '@/lib/orderAmounts'
 import { parseSavedCart, rebuildCart, type SavedCartItem } from '@/lib/reorder'
+import { readPublishedTheme, type StorefrontTheme } from '@/lib/storefrontTheme'
+import { StorefrontShell, StorefrontLayout, StorefrontProduct, StorefrontProductGroup } from '@/app/components/storefront/Storefront'
 
 interface VitrineProduct {
   id: string; name: string; price: number
@@ -20,6 +22,7 @@ interface VitrineStore {
   open_amount?: boolean; open_amount_label?: string
   is_open?: boolean; next_open?: string | null
   delivery_settings?: DeliverySettings
+  storefront_theme?: StorefrontTheme
 }
 interface CatalogResponse { store: VitrineStore; products: VitrineProduct[]; categories: VitrineCategory[] }
 
@@ -82,10 +85,6 @@ export default function Vitrine() {
       setLastOrder(parseSavedCart(raw))
     } catch { /* noop */ }
   }, [slug])
-
-  const accent = store?.accent_color || undefined
-  const pageStyle: CSSProperties = { maxWidth: '560px', marginTop: '24px' }
-  if (accent) (pageStyle as Record<string, string>)['--accent'] = accent
 
   async function refreshCart(saved: SavedCartItem[], isReorder: boolean) {
     setReordering(true)
@@ -157,25 +156,11 @@ export default function Vitrine() {
   if (!store) return <div role="alert" style={{ padding: '40px', textAlign: 'center' }}><p className="text-danger">{catalogError || 'Loja não encontrada.'}</p><button className="secondary" style={{ marginTop: 16 }} onClick={() => setRetryKey(k => k + 1)}>Tentar novamente</button></div>
 
   const vc = VIT_COPY[normalizeStoreSegment(store.segment)]
+  const theme = readPublishedTheme(store.storefront_theme, store.accent_color)
 
   return (
-    <div className="page" style={pageStyle}>
-      {store.cover_url && (
-        <img src={store.cover_url} alt="capa" style={{ width: '100%', height: 140, objectFit: 'cover', borderRadius: 'var(--radius)', marginBottom: 12 }} />
-      )}
-      <div style={{ textAlign: 'center', marginBottom: '20px' }}>
-        {store.logo_url && (
-          <img src={store.logo_url} alt={store.name} style={{ width: 72, height: 72, borderRadius: 16, objectFit: 'cover', margin: '0 auto 8px' }} />
-        )}
-        <h1 style={{ fontSize: '26px', fontWeight: 700 }}>{store.name}</h1>
-        <div className="text-muted" style={{ marginTop: '4px' }}>{selfservice ? 'Faça seu pedido' : vc.catalog}</div>
-        <div style={{ marginTop: 8 }}>
-          {isOpen
-            ? <span className="badge paid">🟢 Aberto agora</span>
-            : <span className="badge expired">🔴 Fechado{store.next_open ? ` · abre ${store.next_open}` : ''}</span>}
-        </div>
-      </div>
-
+    <StorefrontShell theme={theme}>
+      <StorefrontLayout theme={theme} store={store} catalogTitle={vc.catalog} catalog={<>
       {lastOrder.length > 0 && selfservice && isOpen && cartCount === 0 && (
         <button className="secondary" disabled={reordering} style={{ width: '100%', padding: '12px', marginBottom: '12px' }} onClick={() => refreshCart(lastOrder, true)}>
           {reordering ? 'Atualizando catálogo...' : '🔄 Pedir de novo (último pedido)'}
@@ -190,7 +175,7 @@ export default function Vitrine() {
 
       {message && <div className="card mb-16" role="status">{message}</div>}
 
-      {categoryOptions.length > 1 && <nav aria-label="Categorias" className="mb-16" style={{ display: 'flex', gap: 8, overflowX: 'auto', paddingBottom: 8 }}>
+      {theme.show_categories && categoryOptions.length > 1 && <nav aria-label="Categorias" className="mb-16" style={{ display: 'flex', gap: 8, overflowX: 'auto', paddingBottom: 8 }}>
         {[{ id: '', name: 'Todos' }, ...categoryOptions].map(c => <button key={c.id || 'all'} type="button" aria-pressed={activeCategory === c.id} className={activeCategory === c.id ? 'primary' : 'secondary'} style={{ whiteSpace: 'nowrap', padding: '8px 14px' }} onClick={() => setActiveCategory(c.id)}>{c.name}</button>)}
       </nav>}
 
@@ -206,24 +191,17 @@ export default function Vitrine() {
         <div className="card mb-16"><div className="text-muted" style={{ textAlign: 'center', padding: '24px' }}>{q ? `Nada encontrado para "${q}".` : 'Nenhum produto nesta categoria.'}</div></div>
       ) : (
         groups.map(g => (
-          <div key={g.id || 'all'} className="card mb-16">
-            {g.name && <div style={{ fontWeight: 700, fontSize: '15px', marginBottom: '4px' }}>{g.name}</div>}
-            {g.items.map(p => <ProductRow key={p.id} p={p} qty={cart[p.id] || 0} selfservice={selfservice} soldOutLabel={vc.soldOut} onSetQty={setQty} />)}
-          </div>
+          <StorefrontProductGroup key={g.id || 'all'} title={g.name}>
+            {g.items.map(p => <StorefrontProduct key={p.id} product={p} theme={theme} qty={cart[p.id] || 0} selfservice={selfservice} soldOutLabel={vc.soldOut} onSetQty={setQty} />)}
+          </StorefrontProductGroup>
         ))
       )}
 
       {!selfservice && store.whatsapp && (
-        <a href={waLink(store.whatsapp, store.name)} target="_blank" rel="noreferrer">
-          <button className="primary" style={{ width: '100%', padding: '14px', fontSize: '16px', background: '#075E54', borderColor: 'transparent' }}>
+        <a href={waLink(store.whatsapp, store.name)} target="_blank" rel="noreferrer" style={{ display: 'block', textAlign: 'center', width: '100%', padding: '14px', fontSize: '16px', background: 'var(--sf-brand)', color: 'var(--sf-ink)', borderRadius: 'var(--radius)' }}>
             📱 Fazer pedido no WhatsApp
-          </button>
         </a>
       )}
-
-      <div style={{ textAlign: 'center', marginTop: '24px', marginBottom: cartCount > 0 ? 80 : 0 }}>
-        <span className="text-muted" style={{ fontSize: '12px' }}>{store.name}</span>
-      </div>
 
       {selfservice && !isOpen && (
         <div className="card mb-16" style={{ textAlign: 'center' }}>
@@ -233,10 +211,11 @@ export default function Vitrine() {
           </div>
         </div>
       )}
+      </>} />
 
       {selfservice && isOpen && cartCount > 0 && !showCheckout && (
         <div style={{ position: 'fixed', left: 0, right: 0, bottom: 0, padding: '12px 16px', background: 'var(--card, #14151a)', borderTop: '1px solid var(--border)', boxShadow: '0 -4px 16px rgba(0,0,0,0.3)' }}>
-          <div style={{ maxWidth: 560, margin: '0 auto' }}>
+          <div style={{ maxWidth: 980, margin: '0 auto' }}>
             <button className="primary" style={{ width: '100%', padding: '14px', fontSize: '16px' }} onClick={() => setShowCheckout(true)}>
               Ver pedido • {cartCount} {cartCount === 1 ? 'item' : 'itens'} • R$ {cartTotal.toFixed(2)}
             </button>
@@ -264,32 +243,11 @@ export default function Vitrine() {
           onDone={(id) => router.push(`/p/${id}`)}
         />
       )}
-    </div>
+    </StorefrontShell>
   )
 }
 
 interface CartLine { id: string; name: string; unit_price: number; quantity: number }
-
-function ProductRow({ p, qty, selfservice, soldOutLabel, onSetQty }: { p: VitrineProduct; qty: number; selfservice: boolean; soldOutLabel: string; onSetQty: (id: string, qty: number) => void }) {
-  return <div className="flex" style={{ gap: 12, padding: '12px 0', borderBottom: '1px solid var(--border)', opacity: p.sold_out ? 0.55 : 1 }}>
-    {p.image_url && <img src={p.image_url} alt={p.name} style={{ width: 64, height: 64, borderRadius: 10, objectFit: 'cover', flexShrink: 0 }} />}
-    <div style={{ flex: 1, minWidth: 0 }}>
-      <div className="flex justify-between" style={{ gap: 8 }}>
-        <span style={{ fontWeight: 600 }}>{p.name}{p.sold_out && <span className="badge pending" style={{ marginLeft: 6, fontSize: 11 }}>{soldOutLabel}</span>}</span>
-        <span style={{ color: 'var(--accent)', fontWeight: 700, whiteSpace: 'nowrap' }}>R$ {Number(p.price).toFixed(2)}</span>
-      </div>
-      {p.description && <div className="text-muted" style={{ fontSize: 13, marginTop: 2 }}>{p.description}</div>}
-      {selfservice && !p.sold_out && <div style={{ marginTop: 8 }}>
-        {qty === 0 ? <button className="secondary" aria-label={`Adicionar ${p.name}`} style={{ padding: '4px 14px' }} onClick={() => onSetQty(p.id, 1)}>+ Adicionar</button> :
-          <div className="flex items-center" style={{ gap: 12 }}>
-            <button className="secondary" aria-label={`Diminuir ${p.name}`} onClick={() => onSetQty(p.id, qty - 1)}>−</button>
-            <span style={{ fontWeight: 700 }}>{qty}</span>
-            <button className="secondary" aria-label={`Aumentar ${p.name}`} disabled={qty >= 999} onClick={() => onSetQty(p.id, qty + 1)}>+</button>
-          </div>}
-      </div>}
-    </div>
-  </div>
-}
 
 function Overlay({ children }: { children: ReactNode }) {
   return (

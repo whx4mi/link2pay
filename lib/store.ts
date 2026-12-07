@@ -2,6 +2,7 @@ import { supabaseServer } from '@/lib/supabase/server'
 import { supabaseAdmin } from '@/lib/supabase/admin'
 import { hasOperationalAccess } from '@/lib/accessPolicy'
 import type { DeliverySettings } from '@/lib/delivery'
+import type { BusinessHours } from '@/lib/hours'
 
 export interface Store {
   id: string
@@ -23,6 +24,7 @@ export interface Store {
   open_amount_enabled: boolean
   open_amount_label: string | null
   delivery_settings?: DeliverySettings | null
+  business_hours?: BusinessHours | null
   created_at: string
 }
 

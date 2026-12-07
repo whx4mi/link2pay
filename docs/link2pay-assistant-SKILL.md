@@ -7,8 +7,10 @@ description: Manter e evoluir o projeto Link2Pay, SaaS multi-lojista com Next.js
 
 ## Retomada e estado operacional — 7 de dezembro de 2026
 - **Vitrines restauradas em produção nesta sessão:** `business_hours` da migração `011` estava ausente (confirmado pelo SQL Editor no ref correto); `delivery_settings` já existia. Foi adicionada somente a coluna de horários e solicitado reload do schema. O slug `loja1` estava em edição, mas o banco ainda guardava `scherer`, pois o save anterior falhou. Foi concluído o salvamento já tentado pelo usuário em `/settings`; `loja1` passou a mostrar os 2 produtos. GETs públicos de `loja1`, `cacaepesca` e `r-k-store` retornaram 200. Nenhum pedido/pagamento real foi criado para teste. Isso não valida as demais migrações ou a recuperação MP.
-- **Proteções locais ainda a publicar:** API pública distingue 404 de 503, não oculta falha de catálogo como lista vazia e tem fallback restrito a colunas opcionais de frete da migração `013`. Pedido legado omite snapshots novos quando a loja ainda não tem o campo de configuração. Configurações mostram o link realmente salvo, separado do slug em edição. Rodapé institucional removido da vitrine no código local; restante do White Label é estudo no `ROADMAP.md`.
-- **White Label:** estudo propõe Express/Menu/Atelier/Studio/Essencial, editor com rascunho/publicação/prévia e configuração versionada por loja, com núcleo de comércio único. Modelos ainda não foram implementados no app; não confundir estudo visual da conversa com recurso publicado. Ver seção White Label do roadmap para fluxo, arquitetura e critérios de entrega.
+- **Proteções de compatibilidade:** API pública distingue 404 de 503, não oculta falha de catálogo como lista vazia e tem fallback restrito a colunas opcionais de frete da migração `013`. Pedido legado omite snapshots novos quando a loja ainda não tem o campo de configuração. Configurações mostram o link realmente salvo, separado do slug em edição. Rodapé institucional removido da vitrine. Conferir Git/deploy ao retomar; código local não comprova publicação.
+- **White Label implementado localmente:** `/settings/aparencia` com Express/Menu/Atelier/Studio/Essencial/Original, recomendação por segmento, cores/fontes/arredondamento, lista/grade/compacto, formato e visibilidade de fotos, textos, seções ordenáveis e prévia celular/desktop com até 8 produtos reais (compra desativada). Renderizador compartilhado em `app/components/storefront/`; núcleo de compra preservado. `lib/storefrontTheme.ts` valida JSON v1, opções e contraste. Sem CSS/JS arbitrário.
+- **Migração `014-storefront-themes.sql` pendente de aplicação remota:** tabela separada `storefront_settings` com RLS por dono, `draft`, `published`, revisão concorrente. `/api/storefront` autentica por sessão e não aceita escolher outra loja; salvar rascunho não muda o público e publicar é atômico. API pública expõe só `published`, nunca rascunho/token. Sem tabela, vitrine conserva Original e editor informa ativação pendente; erros de permissão/conexão não são ocultados. Aplicar SQL no ref correto antes do push, conforme `DEPLOY.md`. Não houve push/deploy nesta entrega. Identidade no pedido/e-mails/SEO, domínio e PWA seguem pendentes.
+- **Validação do editor:** 11 testes de aparência + 14 de comércio + 9 de segurança passaram. Navegador com Supabase HTTP local simulado verificou publicação e abertura do carrinho nos cinco modelos, rascunho privado/recarregado, prévia sem compra, preservação dos produtos e ausência de overflow em 320/390/1440px. Isso não valida migração/RLS em Postgres real nem MP em produção. Repetir build após mudanças de runtime.
 - O usuário confirmou **3 lojas com `mp_access_token_enc` preenchido** no Supabase correto. Contagem não comprova descriptografia nem validade dos tokens.
 - A chave anterior da Vercel era Secret/Sensitive e não pôde ser recuperada. O usuário escolheu **substituir `ENCRYPTION_KEY` e recadastrar os tokens MP**, deixando `ENCRYPTION_KEY_PREVIOUS` vazia/ausente, e informou ter feito a troca. Deploy e configuração remota não foram verificados nesta etapa.
 - **Pendente:** recadastrar o Access Token MP nas configurações de cada uma das 3 lojas e validar criação de link/pagamento e webhook. Até o recadastro, os ciphertexts antigos permanecem incompatíveis com a chave nova; pagamentos online e processamento de webhooks de venda podem falhar. Não declarar a recuperação concluída.
@@ -37,13 +39,13 @@ SaaS multi-lojista para o pequeno comércio (lanchonete, restaurante, delivery, 
 app/
   api/
     auth/ (login, logout, signup)   store/ (loja, slug, trial, is_admin/admin_role)
-    products/ + [id] (+ upload)   categories/ + [id]
+    products/ + [id] (+ upload)   categories/ + [id]   storefront/ (rascunho/publicação da aparência)
     create-link/ (manual, bloqueia sem acesso)   webhook/ (venda, por loja)   orders/ + [id]/delivery (avançar status)
     public/store/[slug]/  public/order/[id]/ + confirm ("recebi")  public/checkout/ (carrinho + valor aberto + pgto na entrega)  (force-dynamic)
     billing/ subscribe · pay-once · webhook   (mensalidade na conta da plataforma; webhook emite subscription_events)
     admin/ metrics · stores + [id] + [id]/ver · admins · export   (console do operador)
     cron/ (expira pedidos + lembretes + emitExpiredIfNew)
-  dashboard/ (+ entregas/ = painel de despacho)   orders/+[id]   new-order/   products/   settings/   onboarding/   assinatura/   login/   signup/
+  dashboard/ (+ entregas/ = painel de despacho)   orders/+[id]   new-order/   products/   settings/ (+ aparencia/)   onboarding/   assinatura/   login/   signup/
   loja/[slug]/ (vitrine + carrinho + checkout)   p/[id]/ (pedido público: rastreio/timeline + "recebi")
   admin/ (visão geral) · admin/lojistas/[id] (ficha) · admin/lojistas/[id]/ver (ver como lojista) · admin/equipe
   documentacao/ (pública)
@@ -52,6 +54,7 @@ lib/
   supabase/ (server, admin, client)
   auth.ts  store.ts (isStorePro/hasAccess/trialEndISO/MONTHLY_PRICE_BRL/TRIAL_DAYS; reexporta SEGMENTS)
   segments.ts (lista compartilhada client/server: SEGMENTS/StoreSegment/isStoreSegment/normalizeStoreSegment/segmentLabel)
+  storefrontTheme.ts (modelos, JSON v1, validação/contraste e fallback Original)
   delivery.ts (configuração e cotação por área)  orderAmounts.ts (valores em centavos + itens MP com desconto/frete exatos)
   reorder.ts (histórico local v1/v2 + recomposição do carrinho)  deliveryStatus.ts (cadeias/labels client/server + trackingComplete)
   checkout.ts (createStoreOrder — helper compartilhado; grava pay_method/change_for; pula MP se pague-na-entrega)
@@ -62,10 +65,11 @@ lib/
   storage.ts  crypto.ts  email.ts (sendNewOrderEmail + remetente via EMAIL_FROM)
   accessPolicy.ts  orderPolicy.ts  publicCheckout.ts  outputEncoding.ts  serverSecrets.ts (políticas e codificação de segurança)
 types/index.ts   middleware.ts (protege rotas · bloqueia acesso expirado → /assinatura · gate de /admin)
-scripts/migrations/ (008-admin-console · 009-subscription-events · 010-delivery-core · 011-business-hours · 012-security-hardening · 013-delivery-pricing)
+scripts/migrations/ (008-admin-console · 009-subscription-events · 010-delivery-core · 011-business-hours · 012-security-hardening · 013-delivery-pricing · 014-storefront-themes)
 scripts/rotate-encryption-key.js (rotação sem recadastro, exige chave anterior)
 tests/security-hardening.test.ts (npm run test:security)
 tests/commerce-upgrades.test.ts + checkout-integration.test.cjs (npm run test:commerce; dependências externas simuladas)
+tests/storefront-theme.test.ts + storefront-editor.test.cjs (npm run test:storefront; configuração e handlers com banco simulado)
 e2e/  (suíte Playwright + TESTE-MANUAL.md — fora do git via .gitignore)
 docs/ (GUIA-LOJISTA.md, RESEND-SETUP.md, ADMIN-CONSOLE.md, FASE-7-DELIVERY.md, PLANO-DE-TESTES.md, este SKILL)   marketing/ (gitignored)
 ```
@@ -73,6 +77,7 @@ docs/ (GUIA-LOJISTA.md, RESEND-SETUP.md, ADMIN-CONSOLE.md, FASE-7-DELIVERY.md, P
 ## Modelo de dados (Supabase, schema public, RLS ativo)
 - **stores**: id, owner_id→auth.users, name, slug(unique), whatsapp, notify_email, `mp_access_token_enc`, `plan` ('free'|'pro'), `pro_until` (acesso/trial; expira quando passa), `suspended`, `mp_subscription_id`, created_at. **Fase 6:** `segment` (check inclui **'food','moda','servicos','conveniencia','outros'** — 'conveniencia' entrou na migração 010; default 'outros'), `logo_url`, `cover_url`, `accent_color` (hex), `selfservice_enabled`, `pay_on_delivery_enabled`, `open_amount_enabled`, `open_amount_label`. **Fase 7.2:** `business_hours` (jsonb, migração 011) — `{seg..dom: [{open,close}]}`, array vazio/ausente = fechado no dia.
 - **categories**: id, store_id→stores, name, sort_order, created_at. RLS por dono.
+- **storefront_settings** (migração `014`): store_id→stores (PK), draft/published JSONB, revision inteiro e updated_at. RLS SELECT/INSERT/UPDATE por dono; anônimo sem acesso. Leitura pública via API service_role com whitelist de published. Migração ainda não aplicada remotamente nesta entrega.
 - **products**: id, store_id, name, price, active, `description`, `image_url`, `category_id`→categories (on delete set null), `sort_order`, `sold_out`, created_at.
 - **orders**: id (text uuid), store_id, customer_name/contact/email, items(jsonb), discount, total, payment_methods(text[]), expires_hours, mp_preference_id, payment_link, `status` ('pending'|'paid'|'expired'|'cancelled'), whatsapp_message, created_at, paid_at, reminded_at. **Fase 6:** `fulfillment` ('delivery'|'pickup'|null), `address`, `notes`, `pay_on_delivery`, `source` ('manual'|'selfservice'|'open_amount'). **Fase 7.1:** `delivery_status` (NOT NULL default 'recebido', check: recebido·confirmado·em_separacao·saiu_entrega·entregue·pronto_retirada·retirado·cancelado — 8 valores, **sem 'devolvido'**), `delivered_at`, `delivered_by` ('cliente'|'lojista'), `pay_method` ('pix'|'cartao'|'dinheiro'), `change_for` (troco, só dinheiro).
 - **order_events** (Fase 7.1): id, `order_id`→orders (**text**, on delete cascade), `status` (texto livre), `by` ('cliente'|'lojista'|'sistema'), note, created_at. RLS: SELECT só pra dona da loja; escrita via service_role (rotas de despacho/confirm).
