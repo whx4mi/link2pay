@@ -10,7 +10,7 @@ const OWNER = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc'
 
 function harness() {
   const store = (id, name) => ({ id, owner_id: OWNER, name, slug: name, plan: 'pro', pro_until: '2099-01-01', suspended: false, selfservice_enabled: true, pay_on_delivery_enabled: true, mp_access_token_enc: 'PRIVATE', segment: 'outros' })
-  const h = { admin: { id: OWNER, email: 'admin@example.test', role: 'owner' }, ownStore: store(B, 'own'), writes: 0, authCreates: 0, deletedUsers: [], invites: 0, recovery: 0, users: new Map(), sessionUpdates: [], authenticated: true }
+  const h = { admin: { id: OWNER, email: 'admin@example.test', role: 'owner' }, ownStore: store(B, 'own'), writes: 0, authCreates: 0, deletedUsers: [], invites: 0, recovery: 0, users: new Map(), sessionUpdates: [], authenticated: true, logs: [] }
   h.rows = { stores: [store(A, 'target'), h.ownStore], products: [{ id: P, store_id: A, name: 'Produto A', active: true, price: 10 }, { id: Q, store_id: B, name: 'Produto B', active: true, price: 99 }], categories: [{ id: Q, store_id: B, name: 'Categoria B' }], coupons: [], storefront_settings: [], orders: [], admin_audit_log: [], subscription_events: [], store_service_profiles: [] }
   const user = { id: OWNER, email: 'cliente@example.test', app_metadata: { link2pay_managed: true } }
   const db = {
@@ -24,7 +24,7 @@ function harness() {
       }
       async function execute(single) {
         if ((h.missingProfile && table === 'store_service_profiles') || (h.auditError && table === 'admin_audit_log')) return { data: null, error: { code: '42P01', message: 'test unavailable' } }
-        if (h.tableError === table) return { data: null, error: { code: 'TEST', message: 'test unavailable' } }
+        if (h.tableError === table) return { data: null, error: h.databaseError ?? { code: 'TEST', message: 'test unavailable' } }
         assert.ok(table in h.rows, table)
         const matches = r => Object.entries(filters).every(([k, v]) => r[k] === v)
         let rows = h.rows[table].filter(matches)
@@ -62,7 +62,7 @@ function harness() {
   const stubs = {
     'next/server': { NextResponse: { json: (v, o) => Response.json(v, o) } },
     '@/lib/admin': { getAdminUser: async () => h.admin, hasRole: (a, min) => !!a && ({ owner: 3, ops: 2, suporte: 1 })[a.role] >= ({ owner: 3, ops: 2, suporte: 1 })[min] },
-    '@/lib/store': { getCurrentStore: async () => h.ownStore, hasAccess: s => !s.suspended && s.plan === 'pro', isStorePro: s => s.plan === 'pro', trialEndISO: () => '2099-01-01', slugify: s => s, uniqueSlug: async s => s },
+    '@/lib/store': { MONTHLY_PRICE_BRL: 29.90, TRIAL_DAYS: 60, getCurrentStore: async () => h.ownStore, hasAccess: s => !s.suspended && s.plan === 'pro', isStorePro: s => s.plan === 'pro', trialEndISO: () => '2099-01-01', slugify: s => s, uniqueSlug: async s => s },
     '@/lib/supabase/server': { supabaseServer: async () => db }, '@/lib/supabase/admin': { supabaseAdmin: () => db },
     '@/lib/crypto': { encrypt: () => 'ENCRYPTED_TEST' }, '@/lib/hours': { isOpenNow: () => true, nextOpenLabel: () => null },
   }
@@ -72,7 +72,7 @@ function harness() {
     const mod = { exports: {} }; cache.set(file, mod.exports)
     const code = ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
     const localRequire = id => id in stubs ? stubs[id] : id.startsWith('@/') ? load(path.join(root, id.slice(2) + '.ts')) : require(id)
-    vm.runInNewContext(code, { module: mod, exports: mod.exports, require: localRequire, Response, URL, console, process: { env: { NEXT_PUBLIC_URL: 'https://example.test' } } })
+    vm.runInNewContext(code, { module: mod, exports: mod.exports, require: localRequire, Response, URL, console: { ...console, error: (...args) => h.logs.push(args) }, process: { env: { NEXT_PUBLIC_URL: 'https://example.test' } } })
     return mod.exports
   }
   const manage = load(path.join(root, 'app/api/admin/stores/[id]/manage/[...path]/route.ts'))
@@ -268,4 +268,60 @@ test('falha de banco no diretório e indicadores retorna indisponibilidade, sem 
   h.tableError = 'orders'
   assert.equal((await h.stores()).status, 503)
   assert.equal((await h.metrics()).status, 503)
+})
+
+test('tabelas administrativas ausentes identificam a migração necessária, sem retornar indicadores fictícios', async () => {
+  const h = harness()
+  for (const [table, request, migration] of [['subscription_events', h.metrics, '009'], ['store_service_profiles', h.services, '016']]) {
+    for (const code of ['42P01', 'PGRST205']) {
+      h.tableError = table
+      h.databaseError = { code, message: `relation public.${table} does not exist` }
+      const result = await request()
+      assert.equal(result.status, 503)
+      assert.equal(result.body.code, 'ADMIN_SCHEMA_PENDING')
+      assert.equal(result.body.migration, migration)
+      assert.ok(result.body.error.includes(migration))
+      assert.equal(result.body.negocio, undefined)
+      assert.equal(result.body.services, undefined)
+    }
+  }
+  assert.equal(h.writes, 0)
+})
+
+test('permissão, conexão, coluna ou outra relação ausente não são confundidas com migração pendente', async () => {
+  const h = harness()
+  for (const [table, request] of [['subscription_events', h.metrics], ['store_service_profiles', h.services]]) {
+    h.tableError = table
+    for (const error of [
+      { code: '42501', message: `permission denied for ${table}: PRIVATE` },
+      { code: 'TEST', message: `connection failed ${table}: PRIVATE` },
+      { code: '42703', message: `column ${table}.created_at does not exist: PRIVATE` },
+      { code: '42P01', message: 'relation another_table does not exist: PRIVATE' },
+    ]) {
+      h.databaseError = error
+      const result = await request()
+      assert.equal(result.status, 503)
+      assert.equal(result.body.code, 'ADMIN_DATA_UNAVAILABLE')
+      assert.equal(result.body.migration, undefined)
+      assert.equal(JSON.stringify(result.body).includes('PRIVATE'), false)
+    }
+  }
+  assert.ok(h.logs.some(args => args[1].table === 'subscription_events' && args[1].code === '42501'))
+  assert.equal(JSON.stringify(h.logs).includes('PRIVATE'), false)
+})
+
+test('indicadores e serviços voltam a carregar com as dependências instaladas', async () => {
+  const h = harness()
+  h.rows.stores[0].mp_subscription_id = 'subscription-test'
+  h.rows.orders.push({ store_id: A, status: 'paid', total: 125.5, created_at: new Date().toISOString(), source: 'catalog' })
+  h.rows.subscription_events.push({ type: 'subscribed', amount: 29.90, created_at: new Date().toISOString() })
+  const metrics = await h.metrics()
+  assert.equal(metrics.status, 200)
+  assert.equal(metrics.body.negocio.mrr, 29.90)
+  assert.equal(metrics.body.produto.gmv, 125.5)
+  assert.equal(metrics.body.assinatura.novosAssin30, 1)
+  const services = await h.services()
+  assert.equal(services.status, 200)
+  assert.deepEqual(services.body.services, [])
+  assert.equal(JSON.stringify(metrics.body).includes('PRIVATE'), false)
 })

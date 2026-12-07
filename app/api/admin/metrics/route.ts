@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { getAdminUser } from '@/lib/admin'
 import { supabaseAdmin } from '@/lib/supabase/admin'
 import { MONTHLY_PRICE_BRL, TRIAL_DAYS } from '@/lib/store'
+import { isMissingTableError } from '@/lib/schemaCompatibility'
 
 export const dynamic = 'force-dynamic'
 
@@ -34,7 +35,15 @@ export async function GET() {
     db.from('orders').select('store_id, status, total, created_at, source'),
     db.from('subscription_events').select('type, amount, created_at').gte('created_at', new Date(now - 190 * DAY).toISOString()),
   ])
-  if (storeResult.error || orderResult.error || eventResult.error) return NextResponse.json({ error: 'Não foi possível carregar os indicadores. Tente novamente.' }, { status: 503 })
+  if (storeResult.error || orderResult.error || eventResult.error) {
+    for (const [table, error] of [['stores', storeResult.error], ['orders', orderResult.error], ['subscription_events', eventResult.error]] as const) {
+      if (error) console.error('[admin.metrics] Consulta indisponível', { table, code: error.code })
+    }
+    if (!storeResult.error && !orderResult.error && isMissingTableError(eventResult.error, 'subscription_events')) {
+      return NextResponse.json({ error: 'O histórico de assinaturas ainda não foi ativado no banco de dados. Aplique a migração 009 no Supabase para carregar os indicadores.', code: 'ADMIN_SCHEMA_PENDING', migration: '009' }, { status: 503 })
+    }
+    return NextResponse.json({ error: 'Não foi possível carregar os indicadores. Tente novamente.', code: 'ADMIN_DATA_UNAVAILABLE' }, { status: 503 })
+  }
   const stores = (storeResult.data ?? []) as StoreRow[]
   const orders = orderResult.data ?? []
   const subEv = eventResult.data ?? []

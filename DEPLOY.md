@@ -121,6 +121,17 @@ Validar navegação desktop/celular, perfil de suporte sem opções de escrita, 
 
 ## Cadastro assistido e implantação pelo Admin (016 — antes do push)
 
+**Incidente corrigido em produção em 7/dez/2026:** no projeto `kiljjvheasxinbzlguyd`, `subscription_events` (009) e `store_service_profiles` (016) não existiam. Isso explicava os 503 de `/api/admin/metrics` e `/api/admin/services`. Os campos de loja/pedido consultados pelas rotas e as tabelas administrativas da 008 estavam presentes. As migrações 009 e 016 foram aplicadas pelo SQL Editor no projeto correto, com sucesso e reload do schema (a 009 foi envolvida em transação com search_path public). Após recarregar, Network confirmou **200 nas duas APIs**, com indicadores e implantação renderizados. RLS ativo nas duas tabelas; `store_service_profiles` sem SELECT para anon/authenticated; função SECURITY INVOKER com EXECUTE permitido ao service_role e negado a anon/authenticated. Nenhum cliente, convite ou pagamento foi criado. Histórico anterior ao registro de eventos continua limitado ao backfill da 009.
+
+Se esse estado ocorrer em outro ambiente, execute o conteúdo completo de `scripts/migrations/009-subscription-events.sql` e depois `scripts/migrations/016-managed-onboarding.sql`, após confirmar o projeto. A 009 cria o histórico e preenche eventos iniciais das lojas existentes (datas de assinatura do backfill são aproximadas); a 016 cria o perfil privado de implantação e a função de provisionamento restrita ao backend. Não enviar convites nem cadastrar clientes para testar essa ativação. Após executar, confira as tabelas abaixo e recarregue Visão geral, Assinaturas, Relatórios e Implantação no Admin; as APIs devem retornar 200. Publicar código sozinho não instala tabelas.
+
+```sql
+select r.name, to_regclass('public.' || r.name) is not null as present
+from (values ('subscription_events'), ('store_service_profiles')) r(name);
+```
+
+As rotas distinguem ausência explícita dessas tabelas de falhas de permissão/conexão/coluna. Somente a ausência confirmada indica migração pendente; demais falhas continuam como indisponibilidade. Logs do servidor registram rota, tabela e código do banco, sem mensagem bruta, dados de cliente ou credenciais. Não contornar os 503 retornando indicadores zerados.
+
 1. No projeto Supabase **`kiljjvheasxinbzlguyd`**, com 008/009 e os campos de loja das fases anteriores instalados, execute `scripts/migrations/016-managed-onboarding.sql`. A migração adiciona apenas `store_service_profiles` (privada, só service_role) e a RPC de provisionamento. Produtos/temas/cupons continuam dependendo de suas migrações anteriores. O código de gerenciamento não muda o proprietário de lojas existentes.
 2. Confirme seu usuário **ativo com papel owner ou ops em `platform_admins`**. A RPC de cadastro exige a linha persistida; `ADMIN_EMAILS` sozinho não autoriza provisionar clientes.
 3. Configure `NEXT_PUBLIC_URL` com o domínio público HTTPS e, no **Supabase Auth → URL Configuration**, o Site URL correto e a URL exata de redirect `https://link2pay.vercel.app/definir-senha` (ou seu domínio). Para desenvolvimento, permita separadamente `http://localhost:3000/definir-senha`.
