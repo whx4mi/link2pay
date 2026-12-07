@@ -14,10 +14,11 @@ function harness() {
   state.products = [{ id: '11111111-1111-4111-8111-111111111111', name: 'Refrigerante', price: 10, active: true, sold_out: false }]
   const db = {
     from: table => {
-      let fields = ''
+      let fields = '', filters = {}
       const q = {
-        select: value => { fields = value; return q }, eq: () => q,
+        select: value => { fields = value; return q }, eq: (key, value) => { filters[key] = value; return q },
         maybeSingle: async () => {
+          if (table === 'coupons') return { data: state.coupons?.find(c => Object.entries(filters).every(([key, value]) => c[key] === value)) ?? null, error: state.couponError ?? null }
           if (table === 'storefront_settings') return { data: state.themeRow ?? null, error: state.themeError ?? null }
           const optional = table === 'stores' ? 'delivery_settings' : 'delivery_fee'
           if (state.legacy && fields.includes(optional)) return { data: null, error: { code: '42703', message: `column ${table}.${optional} does not exist` } }
@@ -27,7 +28,7 @@ function harness() {
         order: () => q,
         then: resolve => resolve({ data: table === 'products' ? state.products : [], error: table === 'products' ? state.productError : state.eventsError }),
       }
-      assert.ok(['stores', 'products', 'orders', 'order_events', 'categories', 'storefront_settings'].includes(table))
+      assert.ok(['stores', 'products', 'orders', 'order_events', 'categories', 'storefront_settings', 'coupons'].includes(table))
       return q
     },
     rpc: async () => ({ data: state.allowed, error: state.rateError }),
@@ -60,6 +61,11 @@ function harness() {
     return mod.exports
   }
   const route = load(path.join(root, 'app/api/public/checkout/route.ts'))
+  const couponRoute = load(path.join(root, 'app/api/public/coupon/route.ts'))
+  state.quote = async (patch = {}) => {
+    const response = await couponRoute.POST({ json: async () => ({ slug: 'test', code: 'BEMVINDO', items: [{ id: state.products[0].id, quantity: 2 }], ...patch }), headers: new Headers() })
+    return { status: response.status, body: await response.json() }
+  }
   const orderRoute = load(path.join(root, 'app/api/public/order/[id]/route.ts'))
   const storeRoute = load(path.join(root, 'app/api/public/store/[slug]/route.ts'))
   const checkout = load(path.join(root, 'lib/checkout.ts'))
@@ -182,4 +188,62 @@ test('schema atual preserva frete e schema antigo nunca cria preferência com fr
   await assert.rejects(h.createOrder({ customer_name: 'Teste', items: [{ name: 'Produto', quantity: 1, unit_price: 20 }], fulfillment: 'delivery', delivery_fee: 5 }), /configurações/)
   assert.equal(h.preferences.length, 0)
   assert.equal(h.orders.length, 0)
+})
+
+test('cupom percentual é cotado pelo catálogo e total do MP coincide com o pedido e frete', async () => {
+  const h = harness()
+  h.coupons = [{ store_id: h.store.id, code: 'BEMVINDO', discount_type: 'percentage', value: 12.5, active: true }]
+  const quote = await h.quote({ code: ' bemvindo ', discount: 20 })
+  assert.equal(quote.status, 200)
+  assert.equal(quote.body.discount, 2.5)
+  assert.equal(quote.body.subtotal, 20)
+  const res = await h.post({ coupon_code: 'bemvindo', discount: 20, expected_total: 22, pay_on_delivery: false })
+  assert.equal(res.status, 200)
+  assert.equal(h.orders[0].discount, 2.5)
+  assert.equal(h.orders[0].coupon_code, 'BEMVINDO')
+  assert.equal(h.orders[0].total, 22)
+  assert.equal(h.orders[0].delivery_fee, 4.5)
+  assert.equal(h.preferences[0].items.reduce((sum, i) => sum + Math.round(i.unit_price * 100) * i.quantity, 0), 2200)
+})
+
+test('cupom fixo na retirada e pagamento na entrega usa desconto real; valor aberto recusa cupons', async () => {
+  const h = harness()
+  h.coupons = [{ store_id: h.store.id, code: 'BEMVINDO', discount_type: 'fixed', value: 5, active: true }]
+  assert.equal((await h.post({ coupon_code: 'BEMVINDO', fulfillment: 'pickup', expected_total: 15, pay_method: 'dinheiro', change_for: 15 })).status, 200)
+  assert.equal(h.orders[0].total, 15)
+  assert.equal(h.orders[0].delivery_fee, 0)
+  assert.equal((await h.post({ coupon_code: 'BEMVINDO', open_amount: 30, pay_on_delivery: false })).status, 400)
+  assert.equal(h.preferences.length, 0)
+})
+
+test('cupom alheio/desativado, tabela ausente e cotação desatualizada não criam cobrança', async () => {
+  const h = harness()
+  h.coupons = [{ store_id: 'outra-loja', code: 'BEMVINDO', discount_type: 'fixed', value: 5, active: true }]
+  assert.equal((await h.quote()).status, 400)
+  assert.equal((await h.post({ coupon_code: 'BEMVINDO' })).status, 400)
+  h.coupons[0].store_id = h.store.id; h.coupons[0].active = false
+  assert.equal((await h.post({ coupon_code: 'BEMVINDO' })).status, 400)
+  h.coupons[0].active = true
+  assert.equal((await h.post({ coupon_code: 'BEMVINDO', expected_total: 24.5 })).status, 409)
+  h.couponError = { code: '42P01', message: 'relation public.coupons does not exist' }
+  assert.equal((await h.quote()).status, 503)
+  assert.equal((await h.post({ coupon_code: 'BEMVINDO' })).status, 503)
+  assert.equal(h.orders.length, 0)
+  assert.equal(h.preferences.length, 0)
+  // Checkout existente continua funcionando sem consultar a tabela de cupons.
+  assert.equal((await h.post({ expected_total: 24.5 })).status, 200)
+  assert.equal(Object.hasOwn(h.orders[0], 'coupon_code'), false)
+})
+
+test('cupom não cobre frete, não gera total zero e é recalculado quando o lojista altera o desconto', async () => {
+  const h = harness()
+  h.coupons = [{ store_id: h.store.id, code: 'BEMVINDO', discount_type: 'fixed', value: 50, active: true }]
+  assert.equal((await h.post({ coupon_code: 'BEMVINDO', fulfillment: 'pickup', pay_on_delivery: false })).status, 400)
+  assert.equal((await h.post({ coupon_code: 'BEMVINDO', expected_total: 4.5 })).status, 200)
+  assert.equal(h.orders[0].discount, 20)
+  h.coupons[0].value = 5
+  assert.equal((await h.quote()).body.discount, 5)
+  h.coupons[0].value = 3
+  assert.equal((await h.post({ coupon_code: 'BEMVINDO', expected_total: 19.5, pay_on_delivery: false })).status, 409)
+  assert.equal(h.preferences.length, 0)
 })

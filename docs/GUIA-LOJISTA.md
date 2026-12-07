@@ -49,6 +49,16 @@ Ao fim do teste, você assina pelo próprio painel: **cobrança automática** (P
 - **Avisos prontos** ao cliente por WhatsApp e e-mail.
 - **Painel de vendas** com faturamento, ticket médio e conversão.
 
+## Navegação, carrinho e cupons
+
+As telas têm uma seta **Voltar** para retornar à página anterior. Ao abrir uma tela diretamente, sem histórico interno, o botão usa a página principal daquela área. No carrinho, a seta retorna ao catálogo, preservando os itens.
+
+A vitrine mostra o **ícone do carrinho**, a quantidade de itens e o subtotal dos produtos. O botão na parte inferior também abre o carrinho. Nele, o cliente pode aumentar ou diminuir quantidades, conferir produtos, frete, desconto e total. Mesmo com a loja fechada, pode revisar os itens; o envio continua bloqueado fora do horário.
+
+Em **Configurações → Cupons**, cadastre um código (3 a 32 letras, números, hífen ou sublinhado) e escolha **valor em reais** ou **porcentagem**. Você pode editar, desativar, reativar ou excluir cada cupom. O mesmo código pode existir em lojas diferentes, com regras independentes.
+
+No pagamento da vitrine, o cliente digita o código e clica em **Aplicar** antes de enviar o pedido. O desconto vale para os produtos, limitado ao subtotal, e não inclui frete. Um cupom por pedido, para pagamento online ou na entrega/retirada. O total final deve ser maior que zero. Alterar as quantidades exige reaplicar o cupom para revisar o desconto. Desativar/excluir um cupom impede novos pedidos com ele e preserva o desconto dos pedidos anteriores. Cupons não se aplicam a valor aberto nem alteram pagamentos já gerados. Se a tela informar ativação pendente, o responsável pela plataforma precisa instalar os cupons.
+
 ## Aparência da sua loja
 
 Em **Configurações → Aparência da vitrine**, escolha um ponto de partida: **Express** para conveniência, **Menu** para alimentação, **Atelier** para moda e produtos com foco nas fotos, **Studio** para serviços ou **Essencial** para catálogos gerais. Você pode usar qualquer modelo, independentemente do segmento. **Original** conserva a proposta escura inicial.

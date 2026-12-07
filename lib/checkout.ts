@@ -14,6 +14,7 @@ export interface CheckoutInput {
   customer_email?: string
   items: OrderItem[]
   discount?: number
+  coupon_code?: string
   delivery_fee?: number
   delivery_zone?: string | null
   delivery_estimate_min?: number | null
@@ -123,6 +124,8 @@ export async function createStoreOrder(store: Store, input: CheckoutInput): Prom
     order.delivery_estimate_min = input.fulfillment === 'delivery' ? input.delivery_estimate_min ?? null : null
     order.delivery_estimate_max = input.fulfillment === 'delivery' ? input.delivery_estimate_max ?? null : null
   }
+
+  if (input.coupon_code) order.coupon_code = input.coupon_code
 
   await saveOrder(order)
   return order

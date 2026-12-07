@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { STOREFRONT_TEMPLATES, defaultStorefrontTheme, parseStorefrontTheme, type StorefrontTheme, type StorefrontTemplate, type StorefrontSection } from '@/lib/storefrontTheme'
 import { StorefrontLayout, StorefrontShell, StorefrontProductGroup, StorefrontProduct, type StorefrontBrand, type StorefrontProductData } from '@/app/components/storefront/Storefront'
 import styles from './appearance.module.css'
+import SettingsTabs from '@/app/components/SettingsTabs'
 
 interface EditorData {
   draft: StorefrontTheme; published: StorefrontTheme; revision: number; has_published: boolean
@@ -76,6 +77,7 @@ export default function AppearanceEditor() {
 
   return <main className={styles.page}>
     <div className={styles.heading}><div><a href="/settings">← Configurações da loja</a><h1>Aparência da vitrine</h1><p>Escolha como seus clientes conhecem e compram seus produtos.</p></div>{data && <a href={`/loja/${data.store.slug}`} target="_blank" rel="noreferrer">Abrir vitrine publicada ↗</a>}</div>
+    <SettingsTabs />
     {error && <div className="error-msg" role="alert">{error}<div><button className="secondary" disabled={saving} onClick={() => setLoadKey(k => k + 1)}>Recarregar editor</button></div></div>}
     {message && <div className={styles.notice} role="status">{message}</div>}
     {loading ? <p role="status">Carregando aparência...</p> : data && <>

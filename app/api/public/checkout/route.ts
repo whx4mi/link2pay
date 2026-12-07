@@ -13,6 +13,8 @@ import {
 import { OrderItem } from '@/types'
 import { parseDeliverySettings, quoteDelivery, DeliveryValidationError } from '@/lib/delivery'
 import { calculateOrderAmounts } from '@/lib/orderAmounts'
+import { CouponValidationError } from '@/lib/coupons'
+import { CouponUnavailableError, resolveCoupon } from '@/lib/couponServer'
 
 export const dynamic = 'force-dynamic'
 
@@ -47,6 +49,7 @@ export async function POST(req: NextRequest) {
     open_amount,
     delivery_zone_id,
     expected_total,
+    coupon_code,
   } = body
 
   if (!slug) return NextResponse.json({ error: 'Loja não informada' }, { status: 400 })
@@ -143,12 +146,21 @@ export async function POST(req: NextRequest) {
     if (error instanceof DeliveryValidationError) return NextResponse.json({ error: error.message }, { status: 400 })
     throw error
   }
-  const total = calculateOrderAmounts(normItems, 0, delivery.fee).total
+  let coupon: { code: string; discount: number } | undefined
+  if (coupon_code !== undefined && coupon_code !== null && coupon_code !== '') {
+    if (isOpenAmount) return NextResponse.json({ error: 'Cupons são válidos somente para produtos do catálogo.' }, { status: 400 })
+    try { coupon = await resolveCoupon(s.id, coupon_code, subtotal) }
+    catch (e) {
+      if (e instanceof CouponValidationError) return NextResponse.json({ error: e.message }, { status: 400 })
+      return NextResponse.json({ error: e instanceof CouponUnavailableError ? e.message : 'Não foi possível validar o cupom.' }, { status: 503 })
+    }
+  }
+  const total = calculateOrderAmounts(normItems, coupon?.discount ?? 0, delivery.fee).total
   if (total <= 0 || total > MAX_TOTAL) {
-    return NextResponse.json({ error: 'Valor do pedido inválido.' }, { status: 400 })
+    return NextResponse.json({ error: total <= 0 ? 'O total após o desconto deve ser maior que zero.' : 'Valor do pedido inválido.' }, { status: 400 })
   }
   if (expected_total !== undefined && (typeof expected_total !== 'number' || !Number.isFinite(expected_total) || Math.round(expected_total * 100) !== Math.round(total * 100))) {
-    return NextResponse.json({ error: 'Os preços ou a taxa de entrega mudaram. Revise o carrinho atualizado.' }, { status: 409 })
+    return NextResponse.json({ error: 'Os preços, o cupom ou a taxa de entrega mudaram. Revise o carrinho atualizado.' }, { status: 409 })
   }
 
   const onDelivery = !!pay_on_delivery
@@ -180,6 +192,8 @@ export async function POST(req: NextRequest) {
       customer_name: String(customer_name).slice(0, 120),
       customer_contact: customer_contact ? String(customer_contact).slice(0, 60) : undefined,
       items: normItems,
+      discount: coupon?.discount,
+      coupon_code: coupon?.code,
       fulfillment: ful,
       delivery_fee: delivery.fee,
       delivery_zone: delivery.zone,

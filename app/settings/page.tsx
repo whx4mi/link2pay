@@ -5,6 +5,7 @@ import { DIAS, type BusinessHours, type Faixa } from '@/lib/hours'
 import { SEGMENTS } from '@/lib/segments'
 import { defaultDeliverySettings, parseDeliverySettings } from '@/lib/delivery'
 import DeliverySettingsEditor from '@/app/components/DeliverySettingsEditor'
+import SettingsTabs from '@/app/components/SettingsTabs'
 
 // Normaliza igual ao slugify do servidor, para o preview ao vivo.
 function normalizeSlug(s: string): string {
@@ -163,6 +164,8 @@ export default function Settings() {
           <h1 style={{ fontSize: '22px', fontWeight: 700 }}>Configurações da loja</h1>
           <div className="text-muted" style={{ marginTop: '4px' }}>Edite os dados e atualize seu token do Mercado Pago.</div>
         </div>
+
+        <SettingsTabs />
 
         {error && <div className="error-msg">{error}</div>}
         {msg && (

@@ -103,6 +103,16 @@ As áreas são declaradas pelo cliente e conferidas pelo lojista no endereço; n
 
 Para reverter o código, mantenha as colunas e os pedidos já gravados; não exclua dados como parte da reversão. Enquanto versões antigas estiverem em uso, desative as áreas na configuração para não anunciar regras que o checkout antigo desconhece.
 
+## Cupons por lojista (015 — antes do push)
+
+Execute `scripts/migrations/015-coupons.sql` no SQL Editor do projeto **`kiljjvheasxinbzlguyd`** antes do push que aciona a Vercel. A migração é transacional: cria `coupons` com códigos únicos por loja, RLS por proprietário e a coluna opcional `orders.coupon_code` para o histórico. Não apaga nem altera os descontos existentes.
+
+Depois do deploy, abra **Configurações → Cupons** (`/settings/cupons`). Crie um cupom em reais e outro em porcentagem, verifique que outra loja não consegue gerenciá-los e confira o desconto no checkout antes de qualquer teste de pagamento. O desconto incide nos produtos, limitado ao subtotal; o frete permanece integral e o total final precisa ser positivo. Um cupom por pedido; não se aplica ao fluxo de valor aberto nem altera links de pagamento já emitidos.
+
+Sem a migração, a gestão e a validação de cupons informam ativação pendente. Compras sem cupom continuam usando o schema anterior. O checkout revalida o código ativo e os preços por loja; total divergente retorna 409 para revisão, sem criar pedido ou preferência MP. Cotações usam o mesmo limite distribuído do checkout.
+
+Validação local: `npm run test:coupons`, `npm run test:commerce`, `npm run test:security`, `npm run test:storefront` e `npm run build`. As dependências dos testes são simuladas; isso não comprova instalação das políticas no Postgres remoto ou funcionamento de pagamentos reais.
+
 ## Migração de segurança (obrigatória antes do deploy)
 
 Execute `scripts/migrations/012-security-hardening.sql` no SQL Editor do Supabase. Ela instala:

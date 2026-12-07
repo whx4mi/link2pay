@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import './globals.css'
 import SiteChrome from './components/SiteChrome'
+import BackNavigation from './components/BackNavigation'
 
 export const metadata: Metadata = {
   title: 'Link2Pay',
@@ -11,7 +12,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="pt-BR">
       <body>
-        {children}
+        <BackNavigation>{children}</BackNavigation>
         <SiteChrome />
       </body>
     </html>

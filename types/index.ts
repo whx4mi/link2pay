@@ -34,6 +34,7 @@ export interface Order {
   customer_email?: string
   items: OrderItem[]
   discount?: number
+  coupon_code?: string | null
   total: number
   delivery_fee?: number
   delivery_zone?: string | null

@@ -122,6 +122,15 @@ Não construir no escuro. O seletor de segmento indica a prioridade.
 - **Roupas/acessórios:** variação tamanho/cor + controle de estoque.
 - **Serviços/salão:** sinal de agendamento (integra **AgendaOnline**).
 
+### Navegação, carrinho e cupons — implementação local (7/dez/2026)
+
+- Seta de retorno nas rotas, com histórico interno e destino alternativo para acesso direto; carrinho e valor aberto retornam ao catálogo.
+- Abas Dados da loja / Aparência / Cupons nas configurações; editor visual mais fácil de localizar.
+- Ícone de carrinho com quantidade e subtotal, botão fixo, edição de quantidades e revisão do carrinho com loja fechada (envio bloqueado).
+- `/settings/cupons` e `/api/coupons`: criar/editar/ativar/desativar/excluir códigos por loja, com desconto em reais ou porcentagem e RLS. Migração `015-coupons.sql` ainda exige instalação remota.
+- Cupom no checkout público, cotação pelo catálogo e revalidação no envio; desconto apenas nos produtos, sem frete, um código por pedido. Total divergente exige revisão; histórico conserva o código e valor usado. Não inclui limites de uso, validade agendada ou descontos em valor aberto.
+- Testes de handlers com banco/MP simulados e navegador com Supabase HTTP local; verificar deploy e RLS real antes de declarar disponibilidade em produção.
+
 ### White Label — templates e editor implementados localmente (7/dez/2026)
 
 **Entrega local:** `/settings/aparencia` oferece cinco modelos por segmento e o modelo Original. O lojista escolhe a estrutura dos produtos, aplica cores e fontes, organiza seções, confere seus produtos reais na prévia e publica. Exige a migração `014` e deploy; não confundir implementação local com disponibilidade em produção.
@@ -151,7 +160,7 @@ O segmento recomenda um modelo, sem impedir outra escolha. Trocar modelo preserv
 **Smoke no navegador:** Supabase HTTP local simulado + build de produção verificaram publicação dos cinco modelos, seus quatro produtos preservados, esgotados sem compra, sacola visível e abertura do checkout em todos eles. Rascunho privado sobrevive à recarga, publicação chega à API/vitrine e prévia mantém compra desativada. Vitrine sem overflow em 320/390/1440px e editor em 320px; frete e checkout anteriores continuam passando. Nenhuma operação de teste foi feita em produção.
 
 ### Fase 10 — Crescimento & retenção (cross-vertical)
-- **Cupons / promoções** e **combos**.
+- **Cupons fixos/percentuais implementados localmente** (migração `015`, instalação/deploy pendentes); promoções avançadas, limites de uso, validade e combos seguem como evolução.
 - **Relatórios exportáveis para o lojista** (CSV/PDF) — o export CSV atual é **do console admin**, não do painel do lojista.
 - **Múltiplos usuários por loja (equipe do lojista)** — a gestão de equipe atual é de **admins da plataforma**, não de operadores por loja.
 - **Notificação WhatsApp oficial** (Cloud API da Meta) — upgrade do aviso manual, sem risco de ban.

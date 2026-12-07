@@ -121,6 +121,26 @@ button:disabled {
 
 .page { max-width: 900px; margin: 0 auto; padding: 40px 24px; }
 
+.back-navigation { padding: 12px 24px; border-bottom: 1px solid var(--border); }
+.back-button { display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; min-height: 44px; }
+.settings-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 24px; }
+.settings-tabs a { padding: 9px 12px; border: 1px solid var(--border); border-radius: var(--radius); }
+.settings-tabs a[aria-current=page] { border-color: var(--accent); background: var(--accent-dim); }
+.coupon-list { display: grid; gap: 12px; }
+.coupon-row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px; align-items: center; }
+.coupon-row code { overflow-wrap: anywhere; }
+.storefront-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; max-width: 980px; margin: auto; padding: 12px 16px; }
+.cart-button { display: inline-flex; align-items: center; gap: 10px; }
+.cart-button svg { flex-shrink: 0; }
+.cart-button strong { display: block; }
+.cart-line { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+.cart-line > div:first-child { overflow-wrap: anywhere; flex: 1; }
+.cart-line button { padding: 8px 12px; min-width: 40px; }
+.checkout-heading { position: sticky; top: 0; z-index: 2; background: var(--bg); padding: 16px 0; gap: 12px; border-bottom: 1px solid var(--border); }
+.coupon-entry { display: flex; gap: 8px; }
+.coupon-entry input { flex: 1; min-width: 0; }
+.coupon-entry button { flex-shrink: 0; padding: 10px 12px; }
+
 label {
   display: block;
   color: var(--text-muted);
