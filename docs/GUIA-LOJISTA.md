@@ -49,6 +49,18 @@ Ao fim do teste, você assina pelo próprio painel: **cobrança automática** (P
 - **Avisos prontos** ao cliente por WhatsApp e e-mail.
 - **Painel de vendas** com faturamento, ticket médio e conversão.
 
+## Conveniência, frete e acompanhamento
+
+Em **Configurações → Segmento**, escolha **Conveniência / Distribuidora** para ver exemplos de bebidas, gelo e petiscos no catálogo. Informe marca, volume e apresentação no nome/descrição: por exemplo, unidade de 350 ml ou pacote com 6 unidades. Categorias continuam sendo definidas por você.
+
+A vitrine oferece atalhos por categoria e **Pedir de novo** com o último pedido deste dispositivo. A recompra consulta o catálogo atual, remove itens indisponíveis e avisa sobre preços alterados. O cliente revisa tudo antes de enviar.
+
+Em **Configurações → Áreas e taxas de entrega**, ative o recurso, adicione os bairros/áreas atendidas e a taxa de cada um. Defina o pedido mínimo em produtos e o prazo estimado após a confirmação da loja. O cliente escolhe a área no checkout; confira se o endereço pertence à área selecionada. Retirada não cobra frete nem exige o mínimo de entrega. Sem ativar o recurso, a entrega continua sem taxa por área.
+
+A taxa aparece separadamente no total e é guardada no pedido. Alterar uma área depois não muda pedidos já recebidos. O prazo é uma estimativa da loja, sem localização de entregador em tempo real.
+
+Na página pública do pedido, o status atualiza a cada 15 segundos enquanto a página estiver visível; o histórico mostra os horários registrados. **Recebi meu pedido** confirma o recebimento. Para pagamento na entrega, o lojista ainda precisa registrar a cobrança no painel de entregas quando ela ocorrer.
+
 ## Dúvidas comuns
 
 **É seguro?** Sim. O pagamento é processado pelo Mercado Pago e o dinheiro cai direto na sua conta. A plataforma só gera o link e organiza seus pedidos.

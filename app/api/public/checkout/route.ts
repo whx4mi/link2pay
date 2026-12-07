@@ -11,6 +11,8 @@ import {
   resolveCatalogItems,
 } from '@/lib/publicCheckout'
 import { OrderItem } from '@/types'
+import { parseDeliverySettings, quoteDelivery, DeliveryValidationError } from '@/lib/delivery'
+import { calculateOrderAmounts } from '@/lib/orderAmounts'
 
 export const dynamic = 'force-dynamic'
 
@@ -43,6 +45,8 @@ export async function POST(req: NextRequest) {
     pay_method,
     change_for,
     open_amount,
+    delivery_zone_id,
+    expected_total,
   } = body
 
   if (!slug) return NextResponse.json({ error: 'Loja não informada' }, { status: 400 })
@@ -119,12 +123,36 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  const total = normItems.reduce((a, i) => a + i.unit_price * i.quantity, 0)
+  const isOpenAmount = open_amount !== undefined && open_amount !== null
+  const ful = isOpenAmount ? null : fulfillment === 'delivery' || fulfillment === 'pickup' ? fulfillment : null
+  if (!isOpenAmount && !ful) {
+    return NextResponse.json({ error: 'Escolha entrega ou retirada.' }, { status: 400 })
+  }
+  if (ful === 'delivery' && (!address || !String(address).trim())) {
+    return NextResponse.json({ error: 'Informe o endereço de entrega.' }, { status: 400 })
+  }
+  let deliverySettings
+  try { deliverySettings = parseDeliverySettings(s.delivery_settings) }
+  catch {
+    return NextResponse.json({ error: 'Configuração de entrega indisponível. Fale com a loja.' }, { status: 503 })
+  }
+  const subtotal = calculateOrderAmounts(normItems).subtotal
+  let delivery
+  try { delivery = quoteDelivery(deliverySettings, ful, delivery_zone_id, subtotal) }
+  catch (error) {
+    if (error instanceof DeliveryValidationError) return NextResponse.json({ error: error.message }, { status: 400 })
+    throw error
+  }
+  const total = calculateOrderAmounts(normItems, 0, delivery.fee).total
   if (total <= 0 || total > MAX_TOTAL) {
     return NextResponse.json({ error: 'Valor do pedido inválido.' }, { status: 400 })
   }
+  if (expected_total !== undefined && (typeof expected_total !== 'number' || !Number.isFinite(expected_total) || Math.round(expected_total * 100) !== Math.round(total * 100))) {
+    return NextResponse.json({ error: 'Os preços ou a taxa de entrega mudaram. Revise o carrinho atualizado.' }, { status: 409 })
+  }
 
   const onDelivery = !!pay_on_delivery
+  if (isOpenAmount && onDelivery) return NextResponse.json({ error: 'Pagamento de valor aberto deve ser online.' }, { status: 400 })
   if (onDelivery && !s.pay_on_delivery_enabled) {
     return NextResponse.json({ error: 'Pagamento na entrega não disponível.' }, { status: 403 })
   }
@@ -137,16 +165,14 @@ export async function POST(req: NextRequest) {
     payMethod = pay_method
     if (pay_method === 'dinheiro' && change_for != null && change_for !== '') {
       const cf = Number(change_for)
-      if (Number.isFinite(cf) && cf > 0) changeFor = Math.round(cf * 100) / 100
+      if (!Number.isFinite(cf) || Math.round(cf * 100) < Math.round(total * 100)) {
+        return NextResponse.json({ error: 'O valor para troco deve cobrir o total com a entrega.' }, { status: 400 })
+      }
+      changeFor = Math.round(cf * 100) / 100
     }
   }
   if (!onDelivery && !s.mp_access_token_enc) {
     return NextResponse.json({ error: 'Loja sem pagamento online configurado.' }, { status: 400 })
-  }
-
-  const ful = fulfillment === 'delivery' || fulfillment === 'pickup' ? fulfillment : null
-  if (ful === 'delivery' && (!address || !String(address).trim())) {
-    return NextResponse.json({ error: 'Informe o endereço de entrega.' }, { status: 400 })
   }
 
   try {
@@ -155,6 +181,10 @@ export async function POST(req: NextRequest) {
       customer_contact: customer_contact ? String(customer_contact).slice(0, 60) : undefined,
       items: normItems,
       fulfillment: ful,
+      delivery_fee: delivery.fee,
+      delivery_zone: delivery.zone,
+      delivery_estimate_min: delivery.estimate_min,
+      delivery_estimate_max: delivery.estimate_max,
       address: ful === 'delivery' ? String(address).slice(0, 300) : null,
       notes: notes ? String(notes).slice(0, 500) : null,
       pay_on_delivery: onDelivery,

@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { useParams, useSearchParams } from 'next/navigation'
 import { Order } from '@/types'
 import QrCode from '@/app/components/QrCode'
+import OrderDeliverySummary from '@/app/components/OrderDeliverySummary'
 
 function statusLabel(s: string) {
   const m: Record<string, string> = { paid: 'Pago', pending: 'Aguardando', expired: 'Expirado', cancelled: 'Cancelado' }
@@ -120,6 +121,7 @@ export default function OrderDetail() {
               </span>
             </div>
           ))}
+          <OrderDeliverySummary order={order} />
           {order.discount ? (
             <div className="flex justify-between" style={{ padding: '8px 0', color: 'var(--accent)' }}>
               <span>Desconto</span>

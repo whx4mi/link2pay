@@ -23,7 +23,7 @@
 - [ ] Tentar acessar `/dashboard` deslogado → manda pro login (middleware).
 
 ### 2. Onboarding
-- [ ] Criar loja: nome, slug, WhatsApp, **segmento** (testar food / moda / serviços / outros).
+- [ ] Criar loja: nome, slug, WhatsApp, **segmento** (testar food / conveniência / moda / serviços / outros).
 - [ ] Colar **token MP** da loja → salva (criptografado).
 - [ ] Confere trial: `plan='pro'`, `pro_until` ≈ hoje + 60 dias.
 - [ ] Cai no `/dashboard` com acesso ativo.
@@ -37,7 +37,12 @@
 - [ ] Categoria com produtos: excluir categoria → produtos ficam sem categoria (não apagam).
 
 ### 4. Configurações / Identidade
+- [ ] Em banco de teste com migração `010` aplicada, escolher **Conveniência / Distribuidora**, salvar e recarregar: a opção continua selecionada. Repetir com os demais segmentos.
+- [ ] Em `/products`, conferir título **Catálogo de conveniência** e exemplos de bebidas, gelo e petiscos; na vitrine com mais de 3 produtos, conferir a busca específica e o selo **esgotado**. Na ficha e no espelho admin, conferir o nome legível do segmento.
+- [ ] `POST /api/store` autenticado com segmento desconhecido ou `null` retorna `400`; omitir `segment` em uma atualização preserva o valor salvo.
 - [ ] `/settings`: editar **slug** da vitrine (testar slug já em uso → deve recusar).
+- [ ] Ao editar slug, o link em "Sua vitrine pública" conserva o endereço salvo; apenas "Ficará" usa o rascunho. Em erro ao salvar, não divulgar link novo. Em sucesso, recarregar conserva o novo slug.
+- [ ] Banco de teste sem `013`: vitrine/pedido/checkout legado funcionam; configuração de áreas mostra ativação pendente. Erros reais de banco/credenciais retornam 503; loja ausente/suspensa continua 404.
 - [ ] Subir **logo**, **capa**, definir **cor de destaque**.
 - [ ] Toggles: self-service, pagar na entrega, valor aberto (ligar/desligar).
 - [ ] Atualizar WhatsApp e e-mail de notificação.
@@ -47,6 +52,8 @@
 ## DIA 2 — Vitrine, pedidos e pagamento (o coração do produto)
 
 ### 5. Vitrine pública `/loja/[slug]`
+- [ ] Atalhos de categoria + busca funcionam juntos; "Todos" limpa somente o filtro de categoria. Testar produtos sem categoria e categorias vazias.
+- [ ] Repetir último pedido com um item esgotado, um removido e um preço alterado: só disponíveis entram, os avisos aparecem e o novo total usa o preço atual. Histórico antigo e armazenamento inválido não quebram a página.
 - [ ] Abrir **deslogado / aba anônima**. Logo, capa e cor aparecem.
 - [ ] Produtos agrupados por categoria; **busca** filtra.
 - [ ] Produto esgotado aparece marcado e não entra no carrinho.
@@ -57,6 +64,11 @@
 - [ ] Pedido aparece em `/orders` como `pending`.
 
 ### 7. Self-service / carrinho (cliente na vitrine)
+- [ ] Com migração `013` aplicada em banco de teste, configurar área Centro (R$ 4,50), mínimo R$ 20 e prazo 20–45 min. Salvar/reabrir configurações conserva os valores; nomes de áreas repetidos, taxa negativa e prazo incoerente são rejeitados.
+- [ ] Entrega exige área válida e endereço; R$ 20 de produtos + R$ 4,50 = R$ 24,50. A taxa não completa o pedido mínimo. Retirada fica sem taxa e sem mínimo de entrega.
+- [ ] Alterar preço/taxa com checkout aberto: resposta `409` não cria pedido nem cobrança e o carrinho é atualizado para revisão. Taxa enviada manualmente pelo cliente é ignorada; o servidor calcula pela configuração atual.
+- [ ] Conferir taxa/área/prazo no despacho, detalhe público/lojista e e-mails. Alterar configuração depois de criar o pedido não altera o pedido anterior.
+- [ ] Checkout online de teste: soma dos itens enviados ao MP (incluindo taxa) coincide em centavos com `orders.total`, também em pedido manual com desconto/quantidades. Não usar produção para testes que criam/apagam dados.
 - [ ] Cliente monta carrinho → checkout.
 - [ ] Escolher **entrega** (pede endereço) e, em outro pedido, **retirada**.
 - [ ] Preencher nome, contato, **observações**.
@@ -73,6 +85,9 @@
 - [ ] Página pública do pedido `/p/[id]` mostra status pago + recibo + QR.
 
 ### 9. Avisar cliente
+- [ ] `/p/[id]` atualiza sem recarregar a cada 15s; pausa ao ocultar a página e retoma ao voltar. Após entrega final + pagamento final, para de consultar automaticamente.
+- [ ] Erro temporário no endpoint conserva o último status, mostra aviso e tenta novamente; erro no botão de recebimento não mostra conclusão falsa. Evento sem horário não ganha horário inventado.
+- [ ] Confirmação do cliente conclui apenas entrega/retirada; COD continua pendente até liquidação autenticada pelo lojista. Histórico mostra horários de São Paulo e autoria dos eventos.
 - [ ] No pedido pago, bloco "Avisar cliente": testar presets via **wa.me** e via **e-mail**.
 
 ---
@@ -105,7 +120,7 @@
 - [ ] Chamar sem header ou com segredo errado → `401`.
 
 ### 14. Global / bordas
-- [ ] Rodapé "Techvel Consulting" presente nas páginas da plataforma.
+- [ ] Rodapé "Techvel Consulting" presente nas páginas da plataforma e ausente nas vitrines. Vitrine usa o nome da loja; personalização completa do pedido/e-mails ainda é etapa futura.
 - [ ] Botão flutuante de suporte WhatsApp aparece **fora** de `/loja` e `/p`, e **some** dentro deles.
 - [ ] Link "Reportar um erro" abre WhatsApp.
 - [ ] `/documentacao` abre **pública** (deslogado).

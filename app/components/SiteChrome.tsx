@@ -1,7 +1,7 @@
 'use client'
 // Elementos globais do site: botão flutuante de suporte (WhatsApp) + rodapé.
 // O botão de suporte NÃO aparece nas páginas voltadas ao cliente final do lojista
-// (vitrine /loja e página de pedido /p). O rodapé é global e tem "Reportar um erro".
+// (vitrine /loja e página de pedido /p). Vitrines usam a identidade do lojista.
 import { usePathname } from 'next/navigation'
 
 const SUPPORT_WHATSAPP = '5545998355905' // (45) 99835-5905
@@ -10,6 +10,7 @@ export default function SiteChrome() {
   const pathname = usePathname() || ''
   // Páginas do cliente final (não devem ver o suporte da plataforma).
   const isCustomerPage = pathname.startsWith('/loja') || pathname.startsWith('/p/')
+  if (pathname === '/loja' || pathname.startsWith('/loja/')) return null
 
   const year = new Date().getFullYear()
   const waSupport = `https://wa.me/${SUPPORT_WHATSAPP}?text=${encodeURIComponent('Olá! Preciso de ajuda com o Link2Pay.')}`

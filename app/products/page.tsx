@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Product, Category } from '@/types'
+import { normalizeStoreSegment, type StoreSegment } from '@/lib/segments'
 
 function isPro(store: { plan?: string; pro_until?: string | null } | null): boolean {
   if (!store || store.plan !== 'pro') return false
@@ -15,12 +16,19 @@ interface SegCopy {
   catPlaceholder: string; namePlaceholder: string; descPlaceholder: string
   soldOutLabel: string; soldOutBadge: string
 }
-const SEG_COPY: Record<string, SegCopy> = {
+const SEG_COPY: Record<StoreSegment, SegCopy> = {
   food: {
     pageTitle: 'Cardápio', pageSub: 'Monte seu cardápio com categorias, fotos e descrições.', itemWord: 'produto',
     catPlaceholder: 'Ex: Lanches, Bebidas, Sobremesas',
     namePlaceholder: 'X-Burguer',
     descPlaceholder: 'Pão, hambúrguer 150g, queijo, alface e tomate',
+    soldOutLabel: 'Marcar como esgotado', soldOutBadge: 'esgotado',
+  },
+  conveniencia: {
+    pageTitle: 'Catálogo de conveniência', pageSub: 'Organize bebidas, gelo, petiscos e itens do dia a dia com categorias, fotos e descrições.', itemWord: 'produto',
+    catPlaceholder: 'Ex: Bebidas, Gelo, Petiscos, Churrasco',
+    namePlaceholder: 'Refrigerante lata 350 ml',
+    descPlaceholder: 'Lata 350 ml · unidade · informe marca, volume e apresentação',
     soldOutLabel: 'Marcar como esgotado', soldOutBadge: 'esgotado',
   },
   moda: {
@@ -193,7 +201,7 @@ export default function Products() {
   }
 
   const catName = (id?: string | null) => categories.find(c => c.id === id)?.name
-  const t = SEG_COPY[segment] || SEG_COPY.outros
+  const t = SEG_COPY[normalizeStoreSegment(segment)]
 
   return (
     <>

@@ -5,6 +5,9 @@ import { getAdminUser } from '@/lib/admin'
 import { logSubEvent } from '@/lib/subscription'
 import { encrypt } from '@/lib/crypto'
 import { hasAccess, uniqueSlug, slugify, trialEndISO } from '@/lib/store'
+import { isStoreSegment } from '@/lib/segments'
+import { parseDeliverySettings, DeliveryValidationError } from '@/lib/delivery'
+import { isMissingColumnError } from '@/lib/schemaCompatibility'
 
 // Retorna a loja do usuário logado (ou null).
 export async function GET() {
@@ -18,7 +21,7 @@ export async function GET() {
   const { data } = await supabase.from('stores').select('*').eq('owner_id', user.id).maybeSingle()
   if (!data) return NextResponse.json({ store: null, is_admin, admin_role })
   const { mp_access_token_enc, ...safe } = data
-  return NextResponse.json({ store: { ...safe, has_mp_token: !!mp_access_token_enc, is_admin }, is_admin, admin_role })
+  return NextResponse.json({ store: { ...safe, has_mp_token: !!mp_access_token_enc, is_admin, delivery_pricing_available: Object.prototype.hasOwnProperty.call(data, 'delivery_settings') }, is_admin, admin_role })
 }
 
 // Cria ou atualiza a loja do usuário (criptografa o token MP).
@@ -33,8 +36,12 @@ export async function POST(req: NextRequest) {
     segment, logo_url, cover_url, accent_color,
     selfservice_enabled, pay_on_delivery_enabled, open_amount_enabled, open_amount_label,
     business_hours,
+    delivery_settings,
   } = body
   if (!name) return NextResponse.json({ error: 'Nome da loja é obrigatório' }, { status: 400 })
+  if (segment !== undefined && !isStoreSegment(segment)) {
+    return NextResponse.json({ error: 'Segmento inválido. Escolha uma das opções disponíveis.' }, { status: 400 })
+  }
 
   const fields: Record<string, unknown> = {
     owner_id: user.id,
@@ -42,13 +49,19 @@ export async function POST(req: NextRequest) {
     whatsapp: whatsapp || null,
     notify_email: notify_email || null
   }
+  if (delivery_settings !== undefined) {
+    try { fields.delivery_settings = parseDeliverySettings(delivery_settings) }
+    catch (error) {
+      if (error instanceof DeliveryValidationError) return NextResponse.json({ error: error.message }, { status: 400 })
+      throw error
+    }
+  }
   if (mp_access_token) {
     fields.mp_access_token_enc = encrypt(mp_access_token)
   }
 
   // Segmento (validado contra a lista permitida).
-  const SEGMENTS = ['food', 'moda', 'servicos', 'outros']
-  if (typeof segment === 'string' && SEGMENTS.includes(segment)) {
+  if (isStoreSegment(segment)) {
     fields.segment = segment
   }
 
@@ -104,6 +117,7 @@ export async function POST(req: NextRequest) {
 
   if (existing) {
     const { error } = await supabase.from('stores').update(fields).eq('id', existing.id)
+    if (isMissingColumnError(error, ['delivery_settings'])) return NextResponse.json({ error: 'As configurações de frete aguardam atualização. Fale com o suporte.', code: 'DELIVERY_UPDATE_REQUIRED' }, { status: 503 })
     if (error) return NextResponse.json({ error: error.message }, { status: 400 })
   } else {
     // Nova loja entra com período de teste de 60 dias (acesso completo).

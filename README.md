@@ -8,10 +8,13 @@ Plataforma SaaS multi-lojista para o pequeno comércio brasileiro: o lojista mon
 - **Onboarding**: cadastro da loja + **segmento** (food/moda/serviços/outros) + Access Token do Mercado Pago (criptografado, AES-256-GCM).
 - **Cardápio/catálogo digital**: produtos com **categorias, foto, descrição e "esgotado"**; ordenação. Textos do painel adaptam ao segmento.
 - **Vitrine pública** por loja (`/loja/[slug]`): catálogo agrupado por categoria, busca, **identidade própria** (logo, capa, cor de destaque). **Slug editável** nas configurações.
+- **Conveniência / Distribuidora**: segmento próprio no cadastro/configurações, atalhos de categoria e recompra que revisa preços e remove indisponíveis.
+- **Frete por área**: bairros/taxas, pedido mínimo em produtos e faixa de prazo configuráveis; servidor calcula e preserva os valores no pedido. Requer migração `013` antes do deploy (ver `DEPLOY.md`).
 - **Pedido self-service na vitrine**: o cliente monta o carrinho, escolhe **entrega ou retirada** (endereço, observações) e **paga online (Pix/cartão)** ou **na entrega**. O pedido cai no painel do lojista, que é **notificado por e-mail**.
 - **Link de valor aberto** (opcional): botão para o cliente pagar um valor à escolha (sinal, gorjeta, doação).
 - **Geração de link** de pagamento (Pix/crédito/débito), desconto e validade; **QR Code** para o balcão.
 - **Página pública do pedido** (`/p/[id]`) — o cliente acompanha e paga sem login.
+- **Acompanhamento automático**: atualiza a cada 15s com a página visível e exibe horários do histórico; confirmação de recebimento e liquidação do pagamento na entrega são ações separadas.
 - **Avisar cliente**: no pedido pago, botões de WhatsApp/e-mail com mensagens prontas (confirmado, em preparo, saiu para entrega, pronto para retirada).
 - **Recibo automático** por e-mail ao cliente + **aviso de novo pedido / pagamento** ao lojista, com dados de entrega (via Resend).
 - **Painel de vendas**: faturamento, ticket médio, conversão e gráfico de 6 meses.
@@ -29,7 +32,7 @@ Plataforma SaaS multi-lojista para o pequeno comércio brasileiro: o lojista mon
 
 ## Stack
 
-- **Next.js 14** (App Router) + TypeScript
+- **Next.js 15.5.28 + React 19.2.0** (App Router) + TypeScript
 - **Supabase** — Postgres, Auth e Row Level Security
 - **Mercado Pago** — Checkout Pro + Assinaturas (preapproval) + webhooks
 - **Supabase Storage** — fotos de produto (bucket `product-images`)

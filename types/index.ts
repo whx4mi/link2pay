@@ -35,6 +35,10 @@ export interface Order {
   items: OrderItem[]
   discount?: number
   total: number
+  delivery_fee?: number
+  delivery_zone?: string | null
+  delivery_estimate_min?: number | null
+  delivery_estimate_max?: number | null
   payment_methods: ('pix' | 'credit_card' | 'debit_card')[]
   expires_hours: number
   mp_preference_id?: string

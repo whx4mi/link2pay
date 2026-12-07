@@ -1,6 +1,7 @@
 'use client'
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
+import { SEGMENTS } from '@/lib/segments'
 
 export default function Onboarding() {
   const router = useRouter()
@@ -57,12 +58,9 @@ export default function Onboarding() {
           <input value={name} onChange={e => setName(e.target.value)} placeholder="Lanchonete da Maria" />
         </div>
         <div className="field">
-          <label>O que você vende?</label>
-          <select value={segment} onChange={e => setSegment(e.target.value)}>
-            <option value="food">Comida / Delivery</option>
-            <option value="moda">Moda / Acessórios</option>
-            <option value="servicos">Serviços</option>
-            <option value="outros">Outros</option>
+          <label htmlFor="store-segment">O que você vende?</label>
+          <select id="store-segment" value={segment} onChange={e => setSegment(e.target.value)}>
+            {SEGMENTS.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
           </select>
         </div>
         <div className="field">

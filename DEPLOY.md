@@ -79,6 +79,22 @@ Modelo: **teste grátis de 60 dias** (toda loja nova) → depois **cobrança rec
 
 > O antigo limite de 10 links/mês do Free foi **substituído** por este modelo: durante o teste/assinatura ativa, tudo é liberado; expirado, bloqueia.
 
+## Migração de entrega e frete (013 — antes do push)
+
+**Incidente de 7/dez/2026:** a coluna `business_hours` da migração `011` não existia no projeto correto, apesar de `delivery_settings` já existir. Isso quebrava a consulta da vitrine e o salvamento das configurações. Foi aplicada `alter table public.stores add column if not exists business_hours jsonb` e solicitado reload do schema PostgREST. O slug editado `loja1` estava apenas no formulário, pois o save anterior tinha falhado; o salvamento foi concluído e as três vitrines públicas responderam 200. Não tratar o número maior de uma migração aplicada como prova de que as anteriores existem.
+
+O código de proteção local diferencia falha de banco/credenciais (503) de loja ausente/suspensa (404), valida falhas de catálogo/categorias e aceita ausência explícita das colunas opcionais de `013`. A falta de `011` continua exigindo sua migração para operar os horários. O painel agora separa o link salvo da prévia do endereço em edição. Proteções locais dependem de publicar o código; a correção de `business_hours` já foi feita no banco remoto.
+
+O push em `main` dispara a publicação automática. Antes dele, no projeto Supabase **`kiljjvheasxinbzlguyd`**, execute o conteúdo de `scripts/migrations/013-delivery-pricing.sql` no SQL Editor. A migração é aditiva e pode ser reaplicada: cria `stores.delivery_settings` e os campos de taxa/área/prazo em `orders`; pedidos antigos ficam com taxa zero. Não substitui as migrações anteriores (`010`, `011`, `012`).
+
+Valide primeiro em banco de teste. O upgrade foi verificado localmente com banco/MP simulados; não confirma pagamentos online em produção. Sem `013`, a versão com compatibilidade mantém o catálogo e o checkout legado sem taxas por área; configurações de frete aguardam ativação. O fallback só vale para erro explícito de coluna opcional ausente; permissão/conexão/configuração inválida continuam falhando de forma visível.
+
+Antes de commitar: `npm run test:security`, `npm run test:commerce` e `npm run build`. Após publicar, salve uma área de entrega nas configurações e confira a vitrine e um pedido de teste autorizado. As configurações existentes começam sem taxa por área até o lojista ativar o recurso.
+
+As áreas são declaradas pelo cliente e conferidas pelo lojista no endereço; não há validação geográfica por coordenadas. O prazo é uma faixa informada pela loja, a partir da confirmação, e não uma previsão de GPS. Pedidos preservam taxa, nome da área e prazo da criação, mesmo quando a configuração muda.
+
+Para reverter o código, mantenha as colunas e os pedidos já gravados; não exclua dados como parte da reversão. Enquanto versões antigas estiverem em uso, desative as áreas na configuração para não anunciar regras que o checkout antigo desconhece.
+
 ## Migração de segurança (obrigatória antes do deploy)
 
 Execute `scripts/migrations/012-security-hardening.sql` no SQL Editor do Supabase. Ela instala:

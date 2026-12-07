@@ -16,6 +16,9 @@ function deliveryHtml(order: Order): string {
     ful ? `<p><strong>Tipo:</strong> ${ful}</p>` : '',
     order.address ? `<p><strong>Endereço:</strong> ${esc(order.address)}</p>` : '',
     order.notes ? `<p><strong>Observações:</strong> ${esc(order.notes)}</p>` : '',
+    order.fulfillment === 'delivery' ? `<p><strong>Taxa de entrega:</strong> ${Number(order.delivery_fee || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</p>` : '',
+    order.delivery_zone ? `<p><strong>Área:</strong> ${esc(order.delivery_zone)}</p>` : '',
+    order.delivery_estimate_min != null && order.delivery_estimate_max != null ? `<p><strong>Estimativa após confirmação:</strong> ${Number(order.delivery_estimate_min)}–${Number(order.delivery_estimate_max)} min</p>` : '',
   ].join('')
 }
 
@@ -74,6 +77,7 @@ export async function sendCustomerReceiptEmail(order: Order, storeName: string) 
         <p style="color:#666"><strong>${esc(storeName)}</strong></p>
         <hr style="border:none;border-top:1px solid #eee;margin:16px 0"/>
         <pre style="background:#f6f6f6;padding:12px;border-radius:6px;white-space:pre-wrap">${items}</pre>
+        ${deliveryHtml(order)}
         <p style="font-size:20px"><strong>Total: ${total}</strong></p>
         <p style="color:#999;font-size:12px">Pedido ${esc(order.id)}</p>
       </div>

@@ -87,20 +87,66 @@ Painel separado (`/admin/*`) para o André (+ equipe) operarem o Link2Pay e seus
 ### Fase 7 — restante do módulo Food/Delivery (sob demanda)
 
 **7.2 — Conveniência/Distribuidora**
-- Segmento `conveniencia` já existe no banco; falta a UI aproveitá-lo (hoje `SEGMENTS` em `lib/store.ts` ainda não lista `conveniencia`).
-- **Horário de funcionamento** por dia/faixas (`stores.business_hours`) + selo Aberto/Fechado na vitrine + bloqueio de checkout fora do horário.
-- **Recompra em 1 toque** ("Pedir de novo").
-- **Notificação ativa por mudança de status** (WhatsApp/e-mail) — hoje o cliente só vê o novo status ao reabrir `/p/[id]`; não há push.
+- **Entregue em código:** segmento `conveniencia` no cadastro, configurações e API, com lista compartilhada em `lib/segments.ts`; textos específicos no catálogo/vitrine e nome legível no console admin. O banco já prevê o valor na migração `010`; não exige nova migração se ela estiver aplicada. Build local não comprova migração/deploy em produção.
+- **Já entregue (migração `011`):** horário por dia/faixas, selo Aberto/Fechado e bloqueio de checkout fora do horário; recompra em 1 toque no dispositivo ("Pedir de novo").
+- **Notificação ativa por mudança de status** (WhatsApp/e-mail) — segue pendente; a página aberta já atualiza automaticamente, mas não há push fora dela.
+
+#### Pesquisa de referências — 7 de dezembro de 2026
+
+Consulta a páginas públicas oficiais e descrições dos aplicativos. Recursos anunciados pelos fornecedores; não houve teste de compra nem acesso aos painéis internos. O estado de implementação das recomendações está indicado abaixo.
+
+| Referência | O que foi observado | Aplicação ao Link2Pay |
+|---|---|---|
+| [Zé Delivery](https://www.ze.delivery/) | Pede o endereço para mostrar preços; apresenta bebidas, petiscos e itens de churrasco e entrega pelo parceiro próximo. | Validar região de entrega e informar frete antes de fechar o pedido. A loja continua sendo escolhida pelo link próprio do lojista. |
+| [Jão — catálogo público](https://jao.delivery/) | Destaca categorias de bebidas, combos/kits e produtos com marca e volume; anuncia acompanhamento do pedido. | Facilitar navegação por categorias e descrever unidade/volume com clareza; planejar combos com composição explícita. |
+| [Jão — proposta para lojistas](https://jao.delivery/parceiro) | Anuncia canal com identidade própria, mensalidade sem comissão, histórico, push e gestão de pedidos/entregadores/estoque. | Reforçar a vitrine própria e evoluir recompra, operação e retenção em etapas. Os números comerciais divulgados não foram verificados. |
+| [Jão — aplicativo do consumidor](https://play.google.com/store/apps/details?hl=pt_BR&id=app.jaodelivery) | A descrição anuncia acompanhamento em tempo real e disponibilidade regional. | Atualizar status automaticamente; exibir somente prazos e disponibilidade sustentados pela operação da loja. |
+
+**Ordem sugerida para os próximos upgrades:**
+
+1. **Compra mais rápida — entregue em código:** atalhos por categoria combinados com busca; recompra consulta o catálogo atual, remove esgotados/removidos e informa mudanças de preço (histórico v2 com preço; aceita legado). Continua no dispositivo, sem histórico autenticado entre aparelhos. Volume/apresentação são informados nos textos do produto; variações estruturadas ficam para estoque.
+2. **Entrega previsível — entregue em código (migração `013`):** configuração `stores.delivery_settings` com até 30 áreas/taxas, pedido mínimo em produtos e faixa de prazo após confirmação. Servidor calcula o frete e salva taxa/área/prazo em `orders`; retirada e lojas sem configuração continuam sem taxa. Checkout exige revisão se o total mudou; MP recebe a mesma soma em centavos. Área é declarada pelo cliente e conferida pelo lojista, sem geocodificação. Aplicar SQL antes de publicar; produção ainda não validada.
+3. **Acompanhamento — entregue em código:** polling a cada 15s enquanto a página está visível, com cancelamento/retentativa e parada ao concluir entrega+pagamento; timeline com horários dos eventos. Estados compartilhados em `lib/deliveryStatus.ts`. Notificações com consentimento seguem pendentes; mapa ao vivo depende da integração real com entregadores.
+4. **Combos e estoque:** combos com itens/quantidades e estoque por apresentação; reservar e liberar estoque com atomicidade e cancelamento. Uma categoria chamada "Combos" hoje organiza produtos, mas não controla seus componentes.
+5. **Retenção:** cupons com elegibilidade validada no servidor, métricas de recompra e PWA; push depende de adesão e suporte do dispositivo.
+
+Para lojas que venderem bebidas alcoólicas, o planejamento de catálogo/checkout deve contemplar restrição etária e conferência na entrega. Não ativar um bloqueio global para toda conveniência, que também vende produtos sem álcool. Essa política ainda precisa ser especificada antes da implementação de venda com restrição.
 
 **7.3 — Entregadores + EntregaRápida**
 - Tabela `drivers` + `orders.driver_id`, toggle `stores.uses_drivers`.
 - Ponte com o EntregaRápida: POST de ida ao entrar em `saiu_entrega` + `/api/delivery/webhook` de volta (`orders.ext_delivery_ref`).
-- **Frete** (`delivery_fee`/`delivery_zones`) — adiado desde o início; somar no `total` e na preferência MP (`lib/checkout.ts`) quando definido.
+- **Frete por área — núcleo entregue:** áreas em JSONB `stores.delivery_settings` e snapshots de taxa/área/prazo no pedido (migração `013`). Faz parte do total e da preferência MP. Raio, coordenadas e precificação por distância seguem pendentes.
 
 ### Fase 9 — Outros verticais (só com demanda validada)
 Não construir no escuro. O seletor de segmento indica a prioridade.
 - **Roupas/acessórios:** variação tamanho/cor + controle de estoque.
 - **Serviços/salão:** sinal de agendamento (integra **AgendaOnline**).
+
+### White Label — estudo de templates e editor (7/dez/2026)
+
+**Problema atual:** a vitrine já aceita logo/capa/cor, mas todos os segmentos usam o mesmo layout escuro, tipografia e organização. A marca da plataforma aparece no rodapé e no pedido. O lojista precisa de um ponto de partida adequado ao catálogo, com personalização simples e identidade consistente até o pós-compra.
+
+**Referências públicas:** a [Nuvemshop](https://www.nuvemshop.com.br/loja-layouts-nuvem/) apresenta temas por segmento e edição de seções/blocos. A [Shopify](https://help.shopify.com/en/manual/online-store/themes/theme-structure/templates) organiza templates que recebem dados do catálogo; seu [editor de seções](https://help.shopify.com/en/manual/online-store/themes/theme-structure/sections-and-blocks) permite reordenar e personalizar blocos. O princípio proposto para o Link2Pay é compartilhar catálogo, carrinho, frete e checkout entre todos os modelos.
+
+| Modelo proposto | Segmentos sugeridos | Estrutura que muda de verdade |
+|---|---|---|
+| Express | Conveniência, distribuidora | Cabeçalho compacto, categorias rápidas, grade densa de produtos e sacola em destaque. |
+| Menu | Alimentação, lanchonete | Capa, cardápio por seção, linhas com descrição, foto lateral e preço; foco em montar o pedido. |
+| Atelier | Moda, acessórios, artesanato | Identidade editorial, fotos maiores, grade com duas colunas e espaço para descrição/apresentação. |
+| Studio | Serviços, beleza | Apresentação do profissional/negócio, lista de serviços e contato da loja. Agenda automática não faz parte do tema. |
+| Essencial | Catálogo geral, primeiros lojistas | Lista limpa, poucas opções, boa leitura e navegação simples mesmo sem fotos. |
+
+O segmento recomenda um modelo; não impede escolher outro. Trocar modelo preserva todos os produtos, categorias, pedidos e regras de cobrança. No estudo visual, produtos são exemplos, ações são locais e não criam pedidos; os templates ainda não estão no aplicativo publicado.
+
+**Fluxo do editor proposto:** escolher modelo → aplicar identidade → organizar seções → prévia no celular/desktop → salvar rascunho → publicar. Alterações no editor não mudam a vitrine ao vivo até publicar. Restaurar a última versão publicada e voltar ao modelo anterior devem ser ações simples.
+
+**Personalização inicial:** nome/logo/capa, paleta (fundo, superfície, texto, destaque e contraste de botões), fontes de uma lista curta, bordas/densidade, frase de apresentação, seções permitidas e ordem (capa, categorias, catálogo, sobre, horário e contato). Fotos e dados reais vêm do cadastro de produtos; nunca misturar catálogo fictício ao aplicar um tema. Incluir imagem social, título/descrição e ícone da loja. Atendimento ao consumidor usa os contatos do lojista.
+
+**Arquitetura proposta:** registro de templates com identificador e versão, componentes de apresentação compartilhados e configuração JSON versionada por loja, com valores validados. Planejar campos separados de rascunho/publicado (migração futura, ainda não criada) e publicação atômica autenticada pelo dono. Lojas existentes continuam com o modelo legado enquanto não escolhem outro; configuração ausente/desconhecida usa um padrão funcional. Estilos ficam no escopo da vitrine e dos overlays, sem alterar o painel administrativo. A prévia privada usa o mesmo renderizador e checkout desativado; não expor rascunho por parâmetro público.
+
+**White Label além da capa:** identidade da loja também em carrinho, checkout próprio, página do pedido, recibos/e-mails e compartilhamento. A etapa inicial local removeu o rodapé institucional da plataforma nas vitrines e usa o nome da loja no rodapé do catálogo. Personalizar a página do pedido e remetentes, domínio próprio e PWA exige etapas próprias; o checkout externo do MP continua sujeito às opções do provedor. Sem inserir CSS/JavaScript arbitrário como configuração do lojista.
+
+**Ordem de entrega sugerida:** (1) editor básico + publicação/prévia e modelos Express/Essencial; (2) Menu/Atelier/Studio com os mesmos contratos de compra; (3) identidade no pedido/e-mails/SEO; (4) domínio próprio e PWA. Critérios: contraste legível, navegação por teclado, celular sem overflow, troca de template sem perda de dados, prévia sem mutações, isolamento entre lojas e testes do checkout em todos os modelos. Variações de estoque, agenda e combos pertencem aos módulos de comércio, não são habilitados apenas por escolher um tema.
 
 ### Fase 10 — Crescimento & retenção (cross-vertical)
 - **Cupons / promoções** e **combos**.
@@ -120,10 +166,8 @@ Não construir no escuro. O seletor de segmento indica a prioridade.
 ## 🛠️ Dívidas técnicas (contínuo)
 
 - **Configurar Resend em produção:** verificar domínio próprio + definir `EMAIL_FROM` (hoje cai no remetente de teste `onboarding@resend.dev`). Guia em `docs/RESEND-SETUP.md`.
-- **Atualizar `next` para patch `14.2.x`** (correção de segurança) — fazer já.
-- **Auto-refresh** do status na página pública do pedido (sem recarregar) — casa com a notificação ativa da 7.2.
-- **Timeline em `/p/[id]`:** o array `order_events` é buscado mas a timeline é desenhada só pela posição do `delivery_status`; os eventos individuais (com horário) não são renderizados — dado morto no client.
-- **Fontes de verdade duplicadas:** painel de despacho e páginas pública/lojista redeclaram cadeias/labels de status inline em vez de importar de `lib/orderEvents.ts` (`STATUS_LABEL`/`chainFor`) — risco de divergência.
+- **Dependências:** projeto já usa Next `15.5.28`; consultar manifesto/lock e auditoria atual antes de novas atualizações.
+- **Validação local:** `npm run test:security` e `npm run test:commerce` cobrem políticas, valores/frete, recompra e handlers de checkout/rastreio com dependências simuladas. Smoke no navegador com Supabase local simulado verificou compra, confirmação, liquidação autenticada, polling e configurações; não substitui validação das migrações e MP em ambiente de teste real.
 - **Testes automatizados:** atualizar E2E pro modelo de assinatura e cobrir **checkout público/self-service** (`/api/public/checkout`), o **ciclo de delivery** (`setDeliveryStatus`, confirm público) e o **console admin** — crítico por mexer com dinheiro e acesso.
 - **Apagar a pasta-lixo `{app`** (já ignorada no git).
 
@@ -131,7 +175,7 @@ Não construir no escuro. O seletor de segmento indica a prioridade.
 
 ## ❌ Cortado / adiado (e por quê)
 
-- **Frete por zona/raio** → adiado desde a Fase 7 (definir o modelo antes); `delivery_fee` fica 0 e não entra no `total`.
+- **Frete por raio/distância e geocodificação** → adiado; frete por área declarada já implementado no núcleo da migração `013`.
 - **App/login de motoboy dentro do Link2Pay** → não construir; entrega é do **EntregaRápida** via ponte (Fase 7.3).
 - **Construir 3 verticais de uma vez** → risco de espalhar esforço; vira sob demanda (Fase 9).
 - **Comanda de mesa com QR** → nicho estreito (food dine-in); backlog.

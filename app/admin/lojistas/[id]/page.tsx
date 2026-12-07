@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useState } from 'react'
 import { useParams } from 'next/navigation'
+import { segmentLabel } from '@/lib/segments'
 
 function brl(v: number) { return v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) }
 function dt(s: string) { return new Date(s).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' }) }
@@ -81,7 +82,7 @@ export default function Ficha() {
             {/* Dados */}
             <div className="card mb-16">
               <div style={{ fontWeight: 700, marginBottom: 8 }}>Dados</div>
-              <Row k="Segmento" v={d0.store.segment || '—'} />
+              <Row k="Segmento" v={segmentLabel(d0.store.segment)} />
               <Row k="WhatsApp" v={d0.store.whatsapp || '—'} />
               <Row k="E-mail notificação" v={d0.store.notify_email || '—'} />
               <Row k="Vitrine" v={d0.store.slug ? `/loja/${d0.store.slug}` : '—'} />

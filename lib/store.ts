@@ -1,6 +1,7 @@
 import { supabaseServer } from '@/lib/supabase/server'
 import { supabaseAdmin } from '@/lib/supabase/admin'
 import { hasOperationalAccess } from '@/lib/accessPolicy'
+import type { DeliverySettings } from '@/lib/delivery'
 
 export interface Store {
   id: string
@@ -21,15 +22,11 @@ export interface Store {
   pay_on_delivery_enabled: boolean
   open_amount_enabled: boolean
   open_amount_label: string | null
+  delivery_settings?: DeliverySettings | null
   created_at: string
 }
 
-export const SEGMENTS = [
-  { value: 'food', label: 'Comida / Delivery' },
-  { value: 'moda', label: 'Moda / Acessórios' },
-  { value: 'servicos', label: 'Serviços' },
-  { value: 'outros', label: 'Outros' },
-] as const
+export { SEGMENTS } from '@/lib/segments'
 
 // Modelo de assinatura: preço fixo e período de teste.
 export const TRIAL_DAYS = 60

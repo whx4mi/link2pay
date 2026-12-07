@@ -1,41 +1,9 @@
 import { supabaseAdmin } from '@/lib/supabase/admin'
 import { shouldSettlePayOnDelivery } from '@/lib/orderPolicy'
 import type { Order } from '@/types'
+import { isTerminal, type DeliveryStatus } from '@/lib/deliveryStatus'
 
-export type DeliveryStatus = NonNullable<Order['delivery_status']>
-
-// Cadeias de status por tipo de entrega.
-const CHAIN_DELIVERY: DeliveryStatus[] = ['recebido', 'confirmado', 'em_separacao', 'saiu_entrega', 'entregue']
-const CHAIN_PICKUP: DeliveryStatus[] = ['recebido', 'pronto_retirada', 'retirado']
-
-export function chainFor(fulfillment?: string | null): DeliveryStatus[] {
-  return fulfillment === 'pickup' ? CHAIN_PICKUP : CHAIN_DELIVERY
-}
-
-// Próximo status na cadeia (ou null se já no fim).
-export function nextStatus(current: DeliveryStatus, fulfillment?: string | null): DeliveryStatus | null {
-  const chain = chainFor(fulfillment)
-  const i = chain.indexOf(current)
-  if (i < 0 || i >= chain.length - 1) return null
-  return chain[i + 1]
-}
-
-// Status que representam "entrega concluída".
-export function isTerminal(status: DeliveryStatus): boolean {
-  return status === 'entregue' || status === 'retirado'
-}
-
-// Rótulos amigáveis.
-export const STATUS_LABEL: Record<DeliveryStatus, string> = {
-  recebido: 'Recebido',
-  confirmado: 'Confirmado',
-  em_separacao: 'Em separação',
-  saiu_entrega: 'Saiu para entrega',
-  entregue: 'Entregue',
-  pronto_retirada: 'Pronto para retirada',
-  retirado: 'Retirado',
-  cancelado: 'Cancelado',
-}
+export { chainFor, nextStatus, isTerminal, STATUS_LABEL, type DeliveryStatus } from '@/lib/deliveryStatus'
 
 // Registra um evento no histórico do pedido (service_role).
 export async function logOrderEvent(orderId: string, status: string, by: string, note?: string): Promise<void> {

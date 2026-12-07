@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getCurrentStore, isStorePro } from '@/lib/store'
 import { createStoreOrder } from '@/lib/checkout'
+import { calculateOrderAmounts } from '@/lib/orderAmounts'
 
 export async function POST(req: NextRequest) {
   const store = await getCurrentStore()
@@ -24,6 +25,12 @@ export async function POST(req: NextRequest) {
   const { customer_name, customer_contact, customer_email, items, discount, payment_methods, expires_hours } = body
   if (!customer_name || !items?.length) {
     return NextResponse.json({ error: 'Dados inválidos' }, { status: 400 })
+  }
+  try {
+    const amounts = calculateOrderAmounts(items, discount ?? 0)
+    if (amounts.total <= 0 || amounts.total > 100000) throw new Error('Valor do pedido inválido.')
+  } catch {
+    return NextResponse.json({ error: 'Confira quantidades, preços e desconto do pedido.' }, { status: 400 })
   }
 
   const order = await createStoreOrder(store, {

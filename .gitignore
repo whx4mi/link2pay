@@ -17,7 +17,7 @@
 /data
 
 # diretorio-lixo de brace expansion (apagar manualmente no Explorer)
-{app/
+/[{]app/
 
 # misc
 .DS_Store

@@ -2,6 +2,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
 import { useParams, useRouter } from 'next/navigation'
+import { normalizeStoreSegment, type StoreSegment } from '@/lib/segments'
+import { defaultDeliverySettings, quoteDelivery, type DeliverySettings } from '@/lib/delivery'
+import { calculateOrderAmounts } from '@/lib/orderAmounts'
+import { parseSavedCart, rebuildCart, type SavedCartItem } from '@/lib/reorder'
 
 interface VitrineProduct {
   id: string; name: string; price: number
@@ -15,11 +19,21 @@ interface VitrineStore {
   selfservice?: boolean; pay_on_delivery?: boolean; can_pay_online?: boolean
   open_amount?: boolean; open_amount_label?: string
   is_open?: boolean; next_open?: string | null
+  delivery_settings?: DeliverySettings
+}
+interface CatalogResponse { store: VitrineStore; products: VitrineProduct[]; categories: VitrineCategory[] }
+
+async function fetchCatalog(slug: string, signal?: AbortSignal): Promise<CatalogResponse> {
+  const res = await fetch(`/api/public/store/${encodeURIComponent(slug)}`, { cache: 'no-store', signal })
+  const data = await res.json()
+  if (!res.ok || !data.store) throw new Error(data.error || 'Não foi possível carregar a loja. Tente novamente.')
+  return { store: data.store, products: data.products || [], categories: data.categories || [] }
 }
 
 // Termos da vitrine por segmento.
-const VIT_COPY: Record<string, { catalog: string; soldOut: string; searchPlaceholder: string }> = {
+const VIT_COPY: Record<StoreSegment, { catalog: string; soldOut: string; searchPlaceholder: string }> = {
   food: { catalog: 'Cardápio', soldOut: 'esgotado', searchPlaceholder: '🔍 Buscar no cardápio...' },
+  conveniencia: { catalog: 'Catálogo de conveniência', soldOut: 'esgotado', searchPlaceholder: '🔍 Buscar bebidas, gelo, petiscos...' },
   moda: { catalog: 'Catálogo', soldOut: 'esgotado', searchPlaceholder: '🔍 Buscar no catálogo...' },
   servicos: { catalog: 'Serviços', soldOut: 'indisponível', searchPlaceholder: '🔍 Buscar serviço...' },
   outros: { catalog: 'Catálogo', soldOut: 'indisponível', searchPlaceholder: '🔍 Buscar...' },
@@ -41,22 +55,31 @@ export default function Vitrine() {
   const [loading, setLoading] = useState(true)
   const [q, setQ] = useState('')
   const [cart, setCart] = useState<Record<string, number>>({})
-  const [lastOrder, setLastOrder] = useState<{ id: string; quantity: number }[]>([])
+  const [lastOrder, setLastOrder] = useState<SavedCartItem[]>([])
+  const [activeCategory, setActiveCategory] = useState('')
+  const [message, setMessage] = useState('')
+  const [catalogError, setCatalogError] = useState('')
+  const [reordering, setReordering] = useState(false)
+  const [retryKey, setRetryKey] = useState(0)
 
   useEffect(() => {
-    fetch(`/api/public/store/${slug}`)
-      .then(r => r.json())
+    const controller = new AbortController()
+    setLoading(true); setStore(null); setProducts([]); setCategories([]); setCart({}); setActiveCategory(''); setQ(''); setMessage(''); setCatalogError('')
+    setShowCheckout(false); setShowOpen(false)
+    fetchCatalog(String(slug), controller.signal)
       .then(d => {
-        if (!d?.error) { setStore(d.store); setProducts(d.products || []); setCategories(d.categories || []) }
-        setLoading(false)
+        if (!controller.signal.aborted) { setStore(d.store); setProducts(d.products); setCategories(d.categories) }
       })
-      .catch(() => setLoading(false))
-  }, [slug])
+      .catch(error => { if (!controller.signal.aborted) setCatalogError(error.message) })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false) })
+    return () => controller.abort()
+  }, [slug, retryKey])
 
   useEffect(() => {
+    setLastOrder([])
     try {
       const raw = localStorage.getItem(`l2p_last_${slug}`)
-      if (raw) setLastOrder(JSON.parse(raw))
+      setLastOrder(parseSavedCart(raw))
     } catch { /* noop */ }
   }, [slug])
 
@@ -64,15 +87,26 @@ export default function Vitrine() {
   const pageStyle: CSSProperties = { maxWidth: '560px', marginTop: '24px' }
   if (accent) (pageStyle as Record<string, string>)['--accent'] = accent
 
-  function reorder() {
-    const existentes = new Set(products.map(p => p.id))
-    const next: Record<string, number> = {}
-    for (const it of lastOrder) if (existentes.has(it.id)) next[it.id] = it.quantity
-    if (Object.keys(next).length) setCart(next)
+  async function refreshCart(saved: SavedCartItem[], isReorder: boolean) {
+    setReordering(true)
+    try {
+      const latest = await fetchCatalog(String(slug))
+      const rebuilt = rebuildCart(saved, latest.products)
+      setStore(latest.store); setProducts(latest.products); setCategories(latest.categories)
+      setCart(rebuilt.cart); setActiveCategory(''); setQ(''); setShowCheckout(false)
+      const notices = [Object.keys(rebuilt.cart).length ? (isReorder ? 'Último pedido adicionado. Confira os preços atuais antes de enviar.' : 'Carrinho atualizado. Confira o total e envie novamente.') : 'Nenhum item disponível para adicionar.']
+      if (rebuilt.unavailable.length) notices.push(`${rebuilt.unavailable.length} item(ns) indisponível(is) removido(s).`)
+      if (rebuilt.priceChanged.length) notices.push(`Preço atualizado: ${rebuilt.priceChanged.join(', ')}.`)
+      setMessage(notices.join(' '))
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Não foi possível atualizar o carrinho.')
+      if (!isReorder) throw error
+    }
+    finally { setReordering(false) }
   }
 
   function finishOrder(id: string) {
-    try { localStorage.setItem(`l2p_last_${slug}`, JSON.stringify(cartItems.map(i => ({ id: i.id, quantity: i.quantity })))) } catch { /* noop */ }
+    try { localStorage.setItem(`l2p_last_${slug}`, JSON.stringify({ version: 2, items: cartItems.map(i => ({ id: i.id, quantity: i.quantity, unit_price: i.unit_price })) })) } catch { /* noop */ }
     router.push(`/p/${id}`)
   }
 
@@ -80,7 +114,7 @@ export default function Vitrine() {
     setCart(c => {
       const next = { ...c }
       if (qty <= 0) delete next[id]
-      else next[id] = qty
+      else next[id] = Math.min(999, Math.floor(qty))
       return next
     })
   }
@@ -97,10 +131,16 @@ export default function Vitrine() {
   const isOpen = store ? store.is_open !== false : true
   const filtered = useMemo(() => {
     const term = q.trim().toLowerCase()
-    if (!term) return products
-    return products.filter(p =>
-      p.name.toLowerCase().includes(term) || (p.description || '').toLowerCase().includes(term))
-  }, [products, q])
+    return products.filter(p => {
+      const category = categories.some(c => c.id === p.category_id) ? p.category_id : '_outros'
+      return (!activeCategory || category === activeCategory) && (!term || p.name.toLowerCase().includes(term) || (p.description || '').toLowerCase().includes(term))
+    })
+  }, [products, categories, q, activeCategory])
+
+  const categoryOptions = useMemo(() => {
+    const options = categories.filter(c => products.some(p => p.category_id === c.id))
+    return products.some(p => !categories.some(c => c.id === p.category_id)) ? [...options, { id: '_outros', name: 'Outros' }] : options
+  }, [categories, products])
 
   const groups = useMemo(() => {
     if (categories.length === 0) return [{ id: '', name: '', items: filtered }]
@@ -114,45 +154,9 @@ export default function Vitrine() {
   const [showOpen, setShowOpen] = useState(false)
 
   if (loading) return <div className="text-muted" style={{ padding: '40px', textAlign: 'center' }}>Carregando...</div>
-  if (!store) return <div className="text-danger" style={{ padding: '40px', textAlign: 'center' }}>Loja não encontrada.</div>
+  if (!store) return <div role="alert" style={{ padding: '40px', textAlign: 'center' }}><p className="text-danger">{catalogError || 'Loja não encontrada.'}</p><button className="secondary" style={{ marginTop: 16 }} onClick={() => setRetryKey(k => k + 1)}>Tentar novamente</button></div>
 
-  const vc = VIT_COPY[store.segment || 'outros'] || VIT_COPY.outros
-
-  function ProductRow({ p }: { p: VitrineProduct }) {
-    const qty = cart[p.id] || 0
-    const canBuy = selfservice && !p.sold_out
-    return (
-      <div className="flex" style={{ gap: '12px', padding: '12px 0', borderBottom: '1px solid var(--border)', opacity: p.sold_out ? 0.55 : 1 }}>
-        {p.image_url && (
-          <img src={p.image_url} alt={p.name} style={{ width: 64, height: 64, borderRadius: 10, objectFit: 'cover', flexShrink: 0 }} />
-        )}
-        <div style={{ flex: 1 }}>
-          <div className="flex justify-between" style={{ gap: '8px' }}>
-            <span style={{ fontWeight: 600 }}>
-              {p.name}{p.sold_out && <span className="badge pending" style={{ marginLeft: 6, fontSize: 11 }}>{vc.soldOut}</span>}
-            </span>
-            <span style={{ color: 'var(--accent)', fontWeight: 700, whiteSpace: 'nowrap' }}>R$ {Number(p.price).toFixed(2)}</span>
-          </div>
-          {p.description && (
-            <div className="text-muted" style={{ fontSize: '13px', marginTop: '2px' }}>{p.description}</div>
-          )}
-          {canBuy && (
-            <div style={{ marginTop: '8px' }}>
-              {qty === 0 ? (
-                <button className="secondary" style={{ padding: '4px 14px', fontSize: 14 }} onClick={() => setQty(p.id, 1)}>+ Adicionar</button>
-              ) : (
-                <div className="flex items-center" style={{ gap: '12px' }}>
-                  <button className="secondary" style={{ padding: '2px 12px', fontSize: 18, lineHeight: 1 }} onClick={() => setQty(p.id, qty - 1)}>−</button>
-                  <span style={{ fontWeight: 700, minWidth: 20, textAlign: 'center' }}>{qty}</span>
-                  <button className="secondary" style={{ padding: '2px 12px', fontSize: 18, lineHeight: 1 }} onClick={() => setQty(p.id, qty + 1)}>+</button>
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-      </div>
-    )
-  }
+  const vc = VIT_COPY[normalizeStoreSegment(store.segment)]
 
   return (
     <div className="page" style={pageStyle}>
@@ -173,8 +177,8 @@ export default function Vitrine() {
       </div>
 
       {lastOrder.length > 0 && selfservice && isOpen && cartCount === 0 && (
-        <button className="secondary" style={{ width: '100%', padding: '12px', marginBottom: '12px' }} onClick={reorder}>
-          🔄 Pedir de novo (último pedido)
+        <button className="secondary" disabled={reordering} style={{ width: '100%', padding: '12px', marginBottom: '12px' }} onClick={() => refreshCart(lastOrder, true)}>
+          {reordering ? 'Atualizando catálogo...' : '🔄 Pedir de novo (último pedido)'}
         </button>
       )}
 
@@ -184,21 +188,27 @@ export default function Vitrine() {
         </button>
       )}
 
+      {message && <div className="card mb-16" role="status">{message}</div>}
+
+      {categoryOptions.length > 1 && <nav aria-label="Categorias" className="mb-16" style={{ display: 'flex', gap: 8, overflowX: 'auto', paddingBottom: 8 }}>
+        {[{ id: '', name: 'Todos' }, ...categoryOptions].map(c => <button key={c.id || 'all'} type="button" aria-pressed={activeCategory === c.id} className={activeCategory === c.id ? 'primary' : 'secondary'} style={{ whiteSpace: 'nowrap', padding: '8px 14px' }} onClick={() => setActiveCategory(c.id)}>{c.name}</button>)}
+      </nav>}
+
       {products.length > 3 && (
         <div className="mb-16">
-          <input value={q} onChange={e => setQ(e.target.value)} placeholder={vc.searchPlaceholder} />
+          <input aria-label="Buscar produtos" value={q} onChange={e => setQ(e.target.value)} placeholder={vc.searchPlaceholder} />
         </div>
       )}
 
       {products.length === 0 ? (
         <div className="card mb-16"><div className="text-muted" style={{ textAlign: 'center', padding: '24px' }}>{vc.catalog} em breve.</div></div>
       ) : filtered.length === 0 ? (
-        <div className="card mb-16"><div className="text-muted" style={{ textAlign: 'center', padding: '24px' }}>Nada encontrado para "{q}".</div></div>
+        <div className="card mb-16"><div className="text-muted" style={{ textAlign: 'center', padding: '24px' }}>{q ? `Nada encontrado para "${q}".` : 'Nenhum produto nesta categoria.'}</div></div>
       ) : (
         groups.map(g => (
           <div key={g.id || 'all'} className="card mb-16">
             {g.name && <div style={{ fontWeight: 700, fontSize: '15px', marginBottom: '4px' }}>{g.name}</div>}
-            {g.items.map(p => <ProductRow key={p.id} p={p} />)}
+            {g.items.map(p => <ProductRow key={p.id} p={p} qty={cart[p.id] || 0} selfservice={selfservice} soldOutLabel={vc.soldOut} onSetQty={setQty} />)}
           </div>
         ))
       )}
@@ -212,7 +222,7 @@ export default function Vitrine() {
       )}
 
       <div style={{ textAlign: 'center', marginTop: '24px', marginBottom: cartCount > 0 ? 80 : 0 }}>
-        <span className="text-muted" style={{ fontSize: '12px' }}>feito com Link<span style={{ color: 'var(--accent)' }}>2</span>Pay</span>
+        <span className="text-muted" style={{ fontSize: '12px' }}>{store.name}</span>
       </div>
 
       {selfservice && !isOpen && (
@@ -242,6 +252,7 @@ export default function Vitrine() {
           store={store}
           onClose={() => setShowCheckout(false)}
           onDone={finishOrder}
+          onChanged={() => refreshCart(cartItems.map(i => ({ id: i.id, quantity: i.quantity, unit_price: i.unit_price })), false)}
         />
       )}
 
@@ -259,6 +270,27 @@ export default function Vitrine() {
 
 interface CartLine { id: string; name: string; unit_price: number; quantity: number }
 
+function ProductRow({ p, qty, selfservice, soldOutLabel, onSetQty }: { p: VitrineProduct; qty: number; selfservice: boolean; soldOutLabel: string; onSetQty: (id: string, qty: number) => void }) {
+  return <div className="flex" style={{ gap: 12, padding: '12px 0', borderBottom: '1px solid var(--border)', opacity: p.sold_out ? 0.55 : 1 }}>
+    {p.image_url && <img src={p.image_url} alt={p.name} style={{ width: 64, height: 64, borderRadius: 10, objectFit: 'cover', flexShrink: 0 }} />}
+    <div style={{ flex: 1, minWidth: 0 }}>
+      <div className="flex justify-between" style={{ gap: 8 }}>
+        <span style={{ fontWeight: 600 }}>{p.name}{p.sold_out && <span className="badge pending" style={{ marginLeft: 6, fontSize: 11 }}>{soldOutLabel}</span>}</span>
+        <span style={{ color: 'var(--accent)', fontWeight: 700, whiteSpace: 'nowrap' }}>R$ {Number(p.price).toFixed(2)}</span>
+      </div>
+      {p.description && <div className="text-muted" style={{ fontSize: 13, marginTop: 2 }}>{p.description}</div>}
+      {selfservice && !p.sold_out && <div style={{ marginTop: 8 }}>
+        {qty === 0 ? <button className="secondary" aria-label={`Adicionar ${p.name}`} style={{ padding: '4px 14px' }} onClick={() => onSetQty(p.id, 1)}>+ Adicionar</button> :
+          <div className="flex items-center" style={{ gap: 12 }}>
+            <button className="secondary" aria-label={`Diminuir ${p.name}`} onClick={() => onSetQty(p.id, qty - 1)}>−</button>
+            <span style={{ fontWeight: 700 }}>{qty}</span>
+            <button className="secondary" aria-label={`Aumentar ${p.name}`} disabled={qty >= 999} onClick={() => onSetQty(p.id, qty + 1)}>+</button>
+          </div>}
+      </div>}
+    </div>
+  </div>
+}
+
 function Overlay({ children }: { children: ReactNode }) {
   return (
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', display: 'flex', alignItems: 'flex-end', justifyContent: 'center', zIndex: 50, padding: 0 }}>
@@ -269,9 +301,10 @@ function Overlay({ children }: { children: ReactNode }) {
   )
 }
 
-function Checkout({ slug, items, total, store, onClose, onDone }: {
+function Checkout({ slug, items, total, store, onClose, onDone, onChanged }: {
   slug: string; items: CartLine[]; total: number; store: VitrineStore
   onClose: () => void; onDone: (id: string) => void
+  onChanged: () => Promise<void>
 }) {
   const [name, setName] = useState('')
   const [contact, setContact] = useState('')
@@ -285,13 +318,24 @@ function Checkout({ slug, items, total, store, onClose, onDone }: {
   const [changeFor, setChangeFor] = useState('')
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const [zoneId, setZoneId] = useState('')
+  const settings = store.delivery_settings || defaultDeliverySettings()
+  const zone = settings.zones.find(z => z.id === zoneId)
+  const fee = fulfillment === 'delivery' && settings.enabled ? zone?.fee || 0 : 0
+  const grandTotal = calculateOrderAmounts(items, 0, fee).total
+  let deliveryError = ''
+  try { quoteDelivery(settings, fulfillment, zoneId, total) }
+  catch (e) { deliveryError = e instanceof Error ? e.message : 'Revise a entrega.' }
 
   async function submit() {
     if (!name.trim()) { setError('Informe seu nome.'); return }
+    if (deliveryError) { setError(deliveryError); return }
     if (fulfillment === 'delivery' && !address.trim()) { setError('Informe o endereço de entrega.'); return }
     if (payMode === 'on_delivery' && !payMethod) { setError('Escolha a forma de pagamento.'); return }
+    if (payMode === 'on_delivery' && payMethod === 'dinheiro' && changeFor && Number(changeFor.replace(',', '.')) < grandTotal) { setError('O valor para troco deve cobrir o total com a entrega.'); return }
     setSubmitting(true); setError('')
-    const res = await fetch('/api/public/checkout', {
+    try {
+      const res = await fetch('/api/public/checkout', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -300,6 +344,8 @@ function Checkout({ slug, items, total, store, onClose, onDone }: {
         customer_contact: contact,
         items: items.map(i => ({ id: i.id, quantity: i.quantity })),
         fulfillment,
+        delivery_zone_id: fulfillment === 'delivery' ? zoneId : null,
+        expected_total: grandTotal,
         address: fulfillment === 'delivery' ? address : null,
         notes,
         pay_on_delivery: payMode === 'on_delivery',
@@ -307,17 +353,19 @@ function Checkout({ slug, items, total, store, onClose, onDone }: {
         change_for: payMode === 'on_delivery' && payMethod === 'dinheiro' && changeFor ? Number(String(changeFor).replace(',', '.')) : null,
       }),
     })
-    const d = await res.json()
-    setSubmitting(false)
-    if (res.ok && d.id) onDone(d.id)
-    else setError(d.error || 'Não foi possível enviar o pedido.')
+      const d = await res.json()
+      if (res.status === 409) { await onChanged(); return }
+      if (res.ok && d.id) onDone(d.id)
+      else setError(d.error || 'Não foi possível enviar o pedido.')
+    } catch { setError('Não foi possível conectar. Confira sua conexão e tente novamente.') }
+    finally { setSubmitting(false) }
   }
 
   return (
     <Overlay>
       <div className="flex justify-between items-center mb-16">
         <h2 style={{ fontSize: 20, fontWeight: 700 }}>Seu pedido</h2>
-        <button className="secondary" style={{ padding: '6px 12px' }} onClick={onClose}>Voltar</button>
+        <button className="secondary" disabled={submitting} style={{ padding: '6px 12px' }} onClick={onClose}>Voltar</button>
       </div>
 
       <div className="card mb-16">
@@ -327,8 +375,10 @@ function Checkout({ slug, items, total, store, onClose, onDone }: {
             <span className="text-muted">R$ {(i.quantity * i.unit_price).toFixed(2)}</span>
           </div>
         ))}
+        <div className="flex justify-between" style={{ paddingTop: 10 }}><span>Produtos</span><span>R$ {total.toFixed(2)}</span></div>
+        {fulfillment === 'delivery' && <div className="flex justify-between"><span>Taxa de entrega</span><span>{settings.enabled && !zone ? 'Escolha a área' : `R$ ${fee.toFixed(2)}`}</span></div>}
         <div className="flex justify-between" style={{ padding: '10px 0 0', fontWeight: 700, fontSize: 17 }}>
-          <span>Total</span><span style={{ color: 'var(--accent)' }}>R$ {total.toFixed(2)}</span>
+          <span>{fulfillment === 'delivery' && settings.enabled && !zone ? 'Total parcial' : 'Total'}</span><span style={{ color: 'var(--accent)' }}>R$ {grandTotal.toFixed(2)}</span>
         </div>
       </div>
 
@@ -336,8 +386,8 @@ function Checkout({ slug, items, total, store, onClose, onDone }: {
 
       <div className="card mb-16">
         <div className="field">
-          <label>Seu nome *</label>
-          <input value={name} onChange={e => setName(e.target.value)} placeholder="Como te chamamos" />
+          <label htmlFor="checkout-name">Seu nome *</label>
+          <input id="checkout-name" value={name} onChange={e => setName(e.target.value)} placeholder="Como te chamamos" />
         </div>
         <div className="field">
           <label>WhatsApp / contato</label>
@@ -352,8 +402,17 @@ function Checkout({ slug, items, total, store, onClose, onDone }: {
         </div>
         {fulfillment === 'delivery' && (
           <div className="field">
-            <label>Endereço de entrega *</label>
-            <input value={address} onChange={e => setAddress(e.target.value)} placeholder="Rua, número, bairro, complemento" />
+            {settings.enabled && <>
+              <label htmlFor="checkout-zone">Bairro / área de entrega *</label>
+              <select id="checkout-zone" value={zoneId} onChange={e => setZoneId(e.target.value)}>
+                <option value="">Escolha sua área</option>
+                {settings.zones.map(z => <option key={z.id} value={z.id}>{z.name} — R$ {z.fee.toFixed(2)}</option>)}
+              </select>
+              <p className="text-muted" style={{ fontSize: 12, margin: '8px 0' }}>Entregamos somente nas áreas listadas. Mínimo de R$ {settings.minimum_order.toFixed(2)} em produtos. Estimativa de {settings.estimate_min}–{settings.estimate_max} min após a confirmação da loja.</p>
+            </>}
+            <label htmlFor="checkout-address">Endereço de entrega *</label>
+            <input id="checkout-address" value={address} onChange={e => setAddress(e.target.value)} placeholder="Rua, número, bairro, complemento" />
+            {deliveryError && <p role="status" className="text-muted" style={{ marginTop: 8 }}>{deliveryError}</p>}
           </div>
         )}
         <div className="field">
@@ -389,8 +448,9 @@ function Checkout({ slug, items, total, store, onClose, onDone }: {
         </div>
       )}
 
-      <button className="primary" style={{ width: '100%', padding: 14, fontSize: 16 }} onClick={submit} disabled={submitting}>
-        {submitting ? 'Enviando...' : payMode === 'online' ? `Pagar R$ ${total.toFixed(2)}` : 'Enviar pedido'}
+      {!canOnline && !canDelivery && <p role="alert">A loja não tem uma forma de pagamento disponível.</p>}
+      <button className="primary" style={{ width: '100%', padding: 14, fontSize: 16 }} onClick={submit} disabled={submitting || !!deliveryError || (!canOnline && !canDelivery)}>
+        {submitting ? 'Enviando...' : payMode === 'online' ? `Pagar R$ ${grandTotal.toFixed(2)}` : 'Enviar pedido'}
       </button>
     </Overlay>
   )

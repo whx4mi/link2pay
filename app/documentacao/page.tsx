@@ -141,6 +141,8 @@ export default function Documentacao() {
             <li style={liStyle}><strong>Link personalizado</strong> — escolha o final do endereço em Configurações.</li>
             <li style={liStyle}><strong>Identidade</strong> — adicione logo, capa e uma cor de destaque com a cara da sua loja.</li>
             <li style={liStyle}><strong>Pedido pela vitrine</strong> — ative o carrinho para o cliente montar o pedido, escolher <strong>entrega ou retirada</strong>, informar endereço e observações, e <strong>pagar online (Pix/cartão)</strong> ou <strong>pagar na entrega</strong>.</li>
+            <li style={liStyle}><strong>Categorias e recompra</strong> — o cliente pode filtrar as categorias e repetir o último pedido deste dispositivo. Produtos indisponíveis são retirados e os preços atuais ficam disponíveis para revisão.</li>
+            <li style={liStyle}><strong>Áreas e taxas de entrega</strong> — em Configurações, ative as áreas, cadastre bairros com suas taxas e informe pedido mínimo e prazo estimado. O mínimo considera os produtos; o checkout soma o frete separadamente. Retirada não tem frete nem mínimo de entrega.</li>
             <li style={liStyle}><strong>Valor aberto</strong> (opcional) — um botão para o cliente pagar um valor à escolha (sinal, gorjeta, doação).</li>
           </ul>
         </Step>
@@ -168,6 +170,12 @@ export default function Documentacao() {
           </p>
           <p style={{ marginTop: 10 }}>
             O <strong>painel</strong> ainda mostra seu faturamento, ticket médio e a evolução das vendas.
+          </p>
+          <p style={{ marginTop: 10 }}>
+            Na página do pedido, o cliente acompanha as mudanças automaticamente a cada 15 segundos
+            enquanto a página estiver visível e vê os horários registrados no histórico. Ao confirmar
+            o recebimento, ele conclui a entrega. O registro de pagamento na entrega continua sendo
+            responsabilidade do lojista.
           </p>
         </Step>
 

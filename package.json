@@ -7,6 +7,7 @@
     "build": "next build",
     "start": "next start",
     "test:security": "node --test --experimental-strip-types tests/security-hardening.test.ts",
+    "test:commerce": "node --test --experimental-strip-types tests/commerce-upgrades.test.ts tests/checkout-integration.test.cjs",
     "rotate:encryption-key": "node scripts/rotate-encryption-key.js"
   },
   "dependencies": {

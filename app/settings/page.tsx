@@ -2,6 +2,9 @@
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { DIAS, type BusinessHours, type Faixa } from '@/lib/hours'
+import { SEGMENTS } from '@/lib/segments'
+import { defaultDeliverySettings, parseDeliverySettings } from '@/lib/delivery'
+import DeliverySettingsEditor from '@/app/components/DeliverySettingsEditor'
 
 // Normaliza igual ao slugify do servidor, para o preview ao vivo.
 function normalizeSlug(s: string): string {
@@ -23,6 +26,7 @@ export default function Settings() {
   const [hasToken, setHasToken] = useState(false)
   const [plan, setPlan] = useState('free')
   const [slug, setSlug] = useState('')
+  const [savedSlug, setSavedSlug] = useState('')
   const [segment, setSegment] = useState('outros')
   const [logoUrl, setLogoUrl] = useState('')
   const [coverUrl, setCoverUrl] = useState('')
@@ -32,6 +36,8 @@ export default function Settings() {
   const [openAmount, setOpenAmount] = useState(false)
   const [openAmountLabel, setOpenAmountLabel] = useState('')
   const [hours, setHours] = useState<BusinessHours>({})
+  const [deliverySettings, setDeliverySettings] = useState(defaultDeliverySettings)
+  const [deliveryPricingAvailable, setDeliveryPricingAvailable] = useState(false)
   const [uploading, setUploading] = useState('')
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -49,6 +55,7 @@ export default function Settings() {
           setHasToken(!!d.store.has_mp_token)
           setPlan(d.store.plan || 'free')
           setSlug(d.store.slug || '')
+          setSavedSlug(d.store.slug || '')
           setSegment(d.store.segment || 'outros')
           setLogoUrl(d.store.logo_url || '')
           setCoverUrl(d.store.cover_url || '')
@@ -58,6 +65,8 @@ export default function Settings() {
           setOpenAmount(d.store.open_amount_enabled ?? false)
           setOpenAmountLabel(d.store.open_amount_label || '')
           setHours((d.store.business_hours as BusinessHours) || {})
+          setDeliverySettings(parseDeliverySettings(d.store.delivery_settings))
+          setDeliveryPricingAvailable(d.store.delivery_pricing_available ?? Object.prototype.hasOwnProperty.call(d.store, 'delivery_settings'))
         }
         setLoading(false)
       })
@@ -101,6 +110,9 @@ export default function Settings() {
 
   async function save() {
     if (!name) { setError('O nome da loja é obrigatório.'); return }
+    let delivery
+    try { delivery = parseDeliverySettings(deliverySettings) }
+    catch (e) { setError(e instanceof Error ? e.message : 'Revise a configuração de entrega.'); return }
     setSaving(true)
     setError('')
     setMsg('')
@@ -114,6 +126,7 @@ export default function Settings() {
       open_amount_label: openAmountLabel,
       business_hours: hours,
     }
+    if (deliveryPricingAvailable) body.delivery_settings = delivery
     if (mpToken) body.mp_access_token = mpToken
     if (slug.trim()) body.slug = slug
     const res = await fetch('/api/store', {
@@ -124,7 +137,7 @@ export default function Settings() {
     setSaving(false)
     if (res.ok) {
       setMsg('Salvo com sucesso!')
-      if (slug.trim()) setSlug(normalizeSlug(slug))
+      if (slug.trim()) { const normalized = normalizeSlug(slug); setSlug(normalized); setSavedSlug(normalized) }
       if (mpToken) { setHasToken(true); setMpToken('') }
     } else {
       const d = await res.json()
@@ -172,12 +185,12 @@ export default function Settings() {
                 </div>
                 <span className={`badge ${plan === 'pro' ? 'paid' : 'pending'}`}>{plan === 'pro' ? 'PRO' : 'FREE'}</span>
               </div>
-              {slug && (
+              {savedSlug && (
                 <div style={{ marginTop: '14px' }}>
                   <label>Sua vitrine pública</label>
                   <div className="link-box">
-                    <span className="url">{(process.env.NEXT_PUBLIC_URL || '') + '/loja/' + slug}</span>
-                    <a href={`/loja/${slug}`} target="_blank" rel="noreferrer">
+                    <span className="url">{(process.env.NEXT_PUBLIC_URL || '') + '/loja/' + savedSlug}</span>
+                    <a href={`/loja/${savedSlug}`} target="_blank" rel="noreferrer">
                       <button className="secondary" style={{ whiteSpace: 'nowrap', padding: '6px 14px' }}>Abrir</button>
                     </a>
                   </div>
@@ -211,12 +224,9 @@ export default function Settings() {
                 <input type="email" value={notifyEmail} onChange={e => setNotifyEmail(e.target.value)} placeholder="voce@email.com" />
               </div>
               <div className="field">
-                <label>Segmento</label>
-                <select value={segment} onChange={e => setSegment(e.target.value)}>
-                  <option value="food">Comida / Delivery</option>
-                  <option value="moda">Moda / Acessórios</option>
-                  <option value="servicos">Serviços</option>
-                  <option value="outros">Outros</option>
+                <label htmlFor="store-segment">Segmento</label>
+                <select id="store-segment" value={segment} onChange={e => setSegment(e.target.value)}>
+                  {SEGMENTS.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
                 </select>
               </div>
             </div>
@@ -305,6 +315,8 @@ export default function Settings() {
                 </div>
               ))}
             </div>
+
+            {deliveryPricingAvailable ? <DeliverySettingsEditor value={deliverySettings} onChange={setDeliverySettings} /> : <div className="card mb-16"><p>As configurações de frete por área aguardam ativação. Fale com o suporte para habilitar esse recurso.</p></div>}
 
             <div className="card mb-24">
               <div style={{ fontWeight: 600, marginBottom: '8px' }}>Conta Mercado Pago</div>

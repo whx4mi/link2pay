@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useState } from 'react'
 import { useParams } from 'next/navigation'
+import { segmentLabel } from '@/lib/segments'
 
 function brl(v: number) { return v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) }
 function d(s: string | null) { return s ? new Date(s).toLocaleDateString('pt-BR') : '—' }
@@ -64,7 +65,7 @@ export default function VerComo() {
             {/* Config da vitrine */}
             <div className="card mb-16">
               <div style={{ fontWeight: 700, marginBottom: 8 }}>Configuração da vitrine</div>
-              <Row k="Segmento" v={data.store.segment || '—'} />
+              <Row k="Segmento" v={segmentLabel(data.store.segment)} />
               <Row k="Token MP" v={data.store.has_mp_token ? '✅ configurado' : '⚠️ ausente'} />
               <Row k="Self-service" v={data.store.selfservice_enabled ? 'ligado' : 'desligado'} />
               <Row k="Pagar na entrega" v={data.store.pay_on_delivery_enabled ? 'ligado' : 'desligado'} />

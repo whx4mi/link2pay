@@ -1,12 +1,9 @@
 'use client'
 import { useEffect, useState } from 'react'
 import { Order } from '@/types'
+import { STATUS_LABEL as LABEL, nextStatus } from '@/lib/deliveryStatus'
+import OrderDeliverySummary from '@/app/components/OrderDeliverySummary'
 
-const LABEL: Record<string, string> = {
-  recebido: 'Recebido', confirmado: 'Confirmado', em_separacao: 'Em separação',
-  saiu_entrega: 'Saiu para entrega', entregue: 'Entregue',
-  pronto_retirada: 'Pronto p/ retirada', retirado: 'Retirado', cancelado: 'Cancelado',
-}
 const NEXT_LABEL: Record<string, string> = {
   recebido: 'Confirmar', confirmado: 'Iniciar separação', em_separacao: 'Saiu p/ entrega',
   saiu_entrega: 'Marcar entregue', pronto_retirada: 'Marcar retirado',
@@ -35,13 +32,7 @@ export default function Entregas() {
     setBusy('')
   }
 
-  const nextOf = (o: Order) => {
-    const chain = o.fulfillment === 'pickup'
-      ? ['recebido', 'pronto_retirada', 'retirado']
-      : ['recebido', 'confirmado', 'em_separacao', 'saiu_entrega', 'entregue']
-    const i = chain.indexOf(o.delivery_status || 'recebido')
-    return i >= 0 && i < chain.length - 1 ? chain[i + 1] : null
-  }
+  const nextOf = (o: Order) => nextStatus(o.delivery_status || 'recebido', o.fulfillment)
 
   function waNotify(o: Order) {
     const phone = (o.customer_contact || '').replace(/\D/g, '')
@@ -101,6 +92,7 @@ export default function Entregas() {
                     <span className="badge pending">{LABEL[o.delivery_status || 'recebido']}</span>
                   </div>
                   {o.address && <div className="text-muted" style={{ fontSize: 13, marginBottom: 8 }}>📍 {o.address}</div>}
+                  <OrderDeliverySummary order={o} />
                   {o.notes && <div className="text-muted" style={{ fontSize: 13, marginBottom: 8 }}>📝 {o.notes}</div>}
                   <div className="flex gap-8" style={{ flexWrap: 'wrap' }}>
                     {nx && (
@@ -125,7 +117,7 @@ export default function Entregas() {
                     <div>
                       <div style={{ fontWeight: 500 }}>{o.customer_name} · {brl(Number(o.total))}</div>
                       <div className="text-muted" style={{ fontSize: 11 }}>
-                        {LABEL[o.delivery_status || '']}{o.delivered_at ? ` · ${new Date(o.delivered_at).toLocaleString('pt-BR')}` : ''}{o.delivered_by ? ` · por ${o.delivered_by}` : ''}
+                        {o.delivery_status ? LABEL[o.delivery_status] : ''}{o.delivered_at ? ` · ${new Date(o.delivered_at).toLocaleString('pt-BR')}` : ''}{o.delivered_by ? ` · por ${o.delivered_by}` : ''}
                       </div>
                     </div>
                     {o.pay_on_delivery && o.status === 'pending' ? (

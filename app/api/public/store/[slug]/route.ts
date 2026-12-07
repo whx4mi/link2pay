@@ -1,7 +1,9 @@
 import { NextResponse } from 'next/server'
 import { supabaseAdmin } from '@/lib/supabase/admin'
-import { isStorePro } from '@/lib/store'
+import { isStorePro, type Store } from '@/lib/store'
 import { isOpenNow, nextOpenLabel, type BusinessHours } from '@/lib/hours'
+import { parseDeliverySettings } from '@/lib/delivery'
+import { isMissingColumnError } from '@/lib/schemaCompatibility'
 
 // Sempre dinâmico: a vitrine deve refletir o catálogo em tempo real
 // (sem cache de fetch/rota do Next, que serviria dados desatualizados).
@@ -10,32 +12,53 @@ export const dynamic = 'force-dynamic'
 // Vitrine pública: dados da loja + cardápio ativo (categorias + produtos), por slug.
 export async function GET(_req: Request, { params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params
-  const db = supabaseAdmin()
-  const { data: store } = await db
+  let db
+  try { db = supabaseAdmin() }
+  catch { return NextResponse.json({ error: 'A vitrine está temporariamente indisponível. Tente novamente mais tarde.', code: 'STORE_UNAVAILABLE' }, { status: 503 }) }
+  const baseFields = 'id, name, whatsapp, slug, suspended, plan, pro_until, segment, logo_url, cover_url, accent_color, selfservice_enabled, pay_on_delivery_enabled, open_amount_enabled, open_amount_label, mp_access_token_enc, business_hours'
+  let result = await db
     .from('stores')
-    .select('id, name, whatsapp, slug, suspended, plan, pro_until, segment, logo_url, cover_url, accent_color, selfservice_enabled, pay_on_delivery_enabled, open_amount_enabled, open_amount_label, mp_access_token_enc, business_hours')
+    .select(`${baseFields}, delivery_settings`)
     .eq('slug', slug)
     .maybeSingle()
+  let deliveryPricingAvailable = true
+  if (isMissingColumnError(result.error, ['delivery_settings'])) {
+    deliveryPricingAvailable = false
+    result = await db.from('stores').select(baseFields).eq('slug', slug).maybeSingle()
+  }
+  if (result.error) {
+    console.error('[PublicStore] consulta indisponível', { code: result.error.code })
+    return NextResponse.json({ error: 'Não foi possível carregar a loja agora. Tente novamente.', code: 'STORE_UNAVAILABLE' }, { status: 503 })
+  }
+  // Seleções PostgREST dinâmicas não inferem a forma; a resposta pública abaixo é uma whitelist.
+  const store = result.data as unknown as ((Store & { business_hours?: BusinessHours | null }) | null)
   if (!store || store.suspended) return NextResponse.json({ error: 'Não encontrado' }, { status: 404 })
 
   const pro = isStorePro(store)
+  let deliverySettings
+  try { deliverySettings = parseDeliverySettings(store.delivery_settings) }
+  catch {
+    return NextResponse.json({ error: 'Configuração de entrega indisponível. Fale com a loja.' }, { status: 503 })
+  }
 
-  const { data: products } = await db
+  const { data: products, error: productsError } = await db
     .from('products')
     .select('id, name, price, description, image_url, category_id, sold_out, sort_order')
     .eq('store_id', store.id)
     .eq('active', true)
     .order('sort_order', { ascending: true })
     .order('name', { ascending: true })
+  if (productsError) return NextResponse.json({ error: 'Catálogo temporariamente indisponível. Tente novamente.', code: 'CATALOG_UNAVAILABLE' }, { status: 503 })
 
   // Categorias só compõem a vitrine no plano Pro (cardápio completo).
-  const { data: categories } = pro
+  const { data: categories, error: categoriesError } = pro
     ? await db
         .from('categories')
         .select('id, name, sort_order')
         .eq('store_id', store.id)
         .order('sort_order', { ascending: true })
-    : { data: [] }
+    : { data: [], error: null }
+  if (categoriesError) return NextResponse.json({ error: 'Categorias temporariamente indisponíveis. Tente novamente.', code: 'CATALOG_UNAVAILABLE' }, { status: 503 })
 
   // No Free, os recursos de cardápio (foto, descrição, categoria) ficam OCULTOS
   // na vitrine — sem apagar nada no banco. Ao reativar o Pro, tudo reaparece.
@@ -71,8 +94,10 @@ export async function GET(_req: Request, { params }: { params: Promise<{ slug: s
       is_open: isOpenNow(store.business_hours as BusinessHours | null),
       next_open: nextOpenLabel(store.business_hours as BusinessHours | null),
       business_hours: store.business_hours ?? null,
+      delivery_settings: deliverySettings,
+      delivery_pricing_available: deliveryPricingAvailable,
     },
     categories: categories ?? [],
     products: productsOut
-  })
+  }, { headers: { 'Cache-Control': 'no-store' } })
 }
