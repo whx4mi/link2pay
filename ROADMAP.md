@@ -84,6 +84,14 @@ Painel separado (`/admin/*`) para o André (+ equipe) operarem o Link2Pay e seus
 
 ## 🔜 Próximas atualizações
 
+### Usabilidade do lojista e da vitrine — implementação local (8/dez/2026)
+
+- Checklist na visão geral com quatro etapas essenciais calculadas pelas configurações reais: dados, catálogo, pedidos na vitrine e recebimento; aparência publicada é opcional. Consulta por sessão/RLS, sem progresso manual ou exposição de token. Consulta indisponível aparece como erro com nova tentativa, sem progresso inventado.
+- Carrinho em andamento por loja no navegador, com esquema versionado, limite de sete dias, restauração pelo catálogo atual e aviso de preços/indisponibilidade. Falha de armazenamento não bloqueia a compra; criação bem-sucedida limpa o carrinho e preserva a recompra.
+- Checkout compartilhado pelos seis modelos, dividido em Carrinho / Entrega / Pagamento, com resumo, frete e desconto explícitos, revisão dos dados e erros junto aos campos. Retorno/fechamento conservam os dados durante a visita; somente itens/preços de referência ficam no armazenamento persistente.
+- Preço, frete, cupom e disponibilidade continuam revalidados no servidor. Conflito de catálogo exige revisão sem apagar os dados preenchidos. Painel de vendas distingue consulta indisponível de lista vazia real.
+- Validação local: 63 testes e build aprovados; navegador com Next real e dependências de teste verificou o fluxo completo, recuperação de erros, isolamento, total/ação visíveis e seis modelos em 320/390/1440px, sem overflow ou erros JavaScript. Screenshots inspecionados. Sem migração nova; publicação pendente. Não houve pedido/pagamento real nem gravação no banco de produção.
+
 ### Fase 7 — restante do módulo Food/Delivery (sob demanda)
 
 **7.2 — Conveniência/Distribuidora**

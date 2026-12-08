@@ -2,6 +2,8 @@
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Order } from '@/types'
+import StoreReadiness from '@/app/features/store/StoreReadiness'
+import { ModuleState } from '@/app/components/platform/ModuleHeader'
 
 function statusLabel(s: string) {
   const m: Record<string, string> = {
@@ -21,13 +23,25 @@ export default function Dashboard() {
   const [orders, setOrders] = useState<Order[]>([])
   const [loading, setLoading] = useState(true)
   const [accessDays, setAccessDays] = useState<number | null>(null)
+  const [error, setError] = useState('')
+  const [retry, setRetry] = useState(0)
 
   useEffect(() => {
-    fetch('/api/orders')
-      .then(r => r.json())
-      .then(data => { setOrders(Array.isArray(data) ? data : []); setLoading(false) })
-      .catch(() => setLoading(false))
-  }, [])
+    const controller = new AbortController()
+    setLoading(true); setError('')
+    async function load() {
+      try {
+        const response = await fetch('/api/orders', { cache: 'no-store', signal: controller.signal })
+        const data = await response.json()
+        if (!response.ok || !Array.isArray(data)) throw new Error(data.error || 'Não foi possível carregar seus pedidos.')
+        if (!controller.signal.aborted) setOrders(data)
+      } catch (e) {
+        if (!controller.signal.aborted) setError(e instanceof Error ? e.message : 'Confira sua conexão e tente novamente.')
+      } finally { if (!controller.signal.aborted) setLoading(false) }
+    }
+    load()
+    return () => controller.abort()
+  }, [retry])
 
   useEffect(() => {
     fetch('/api/store')
@@ -99,6 +113,9 @@ export default function Dashboard() {
           </button>
         </div>
 
+        <StoreReadiness />
+        <ModuleState loading={loading} error={error} retry={() => setRetry(v => v + 1)} />
+        {!loading && !error && <>
         <div className="stat-grid">
           <div className="stat-card">
             <div className="value">{brl(stats.revenue)}</div>
@@ -179,6 +196,7 @@ export default function Dashboard() {
             ))
           )}
         </div>
+        </>}
       </div>
     </>
   )

@@ -51,6 +51,8 @@ Ao fim do teste, você assina pelo próprio painel: **cobrança automática** (P
 
 ## Navegação do painel
 
+Na **Visão geral**, o checklist **Prepare sua loja para vender** acompanha quatro configurações essenciais: dados da loja, catálogo, pedidos na vitrine e recebimento. Cada etapa abre a tela correspondente e é marcada pelas configurações salvas. Personalizar a aparência é opcional; o modelo Original continua disponível. Quando as quatro etapas estão concluídas, o checklist fica recolhido e pode ser aberto novamente. Configuração concluída não substitui a conferência do catálogo e do recebimento pelo lojista.
+
 O menu lateral organiza o trabalho em **Visão geral, Pedidos, Entregas, Catálogo, Configurações e Assinatura**. No celular, use o botão de menu no topo. Perfil e saída ficam no canto superior; documentação e suporte ficam no menu.
 
 Em **Catálogo**, consulte e busque produtos. **Novo produto** abre o cadastro separado; **Editar** abre o item escolhido. As categorias têm sua própria tela. Em **Configurações**, as abas separam Dados, Identidade (logo/capa), Pedidos e entrega (horários/frete), Pagamentos (Mercado Pago), Aparência e Cupons. Salvar uma seção preserva os dados das outras.
@@ -66,6 +68,10 @@ O serviço de implantação e suporte pode ser contratado separadamente da assin
 As telas têm uma seta **Voltar** para retornar à página anterior. Ao abrir uma tela diretamente, sem histórico interno, o botão usa a página principal daquela área. No carrinho, a seta retorna ao catálogo, preservando os itens.
 
 A vitrine mostra o **ícone do carrinho**, a quantidade de itens e o subtotal dos produtos. O botão na parte inferior também abre o carrinho. Nele, o cliente pode aumentar ou diminuir quantidades, conferir produtos, frete, desconto e total. Mesmo com a loja fechada, pode revisar os itens; o envio continua bloqueado fora do horário.
+
+O carrinho em andamento fica salvo **por loja neste navegador**, por até sete dias desde sua última atualização. Ao retornar ou atualizar a vitrine, os produtos são conferidos pelo catálogo atual: itens indisponíveis são removidos e alterações de preço são avisadas. Depois que o pedido é criado, o carrinho é limpo e continua disponível a opção Pedir de novo. Se o navegador bloquear o armazenamento, a compra funciona durante a visita, sem garantia de recuperação após sair.
+
+O checkout tem três etapas: **Carrinho → Entrega → Pagamento**. A primeira permite revisar os itens e aplicar cupom; a segunda reúne nome, contato opcional, retirada/entrega e endereço; a última permite conferir os dados, o total e a forma de pagamento antes de enviar. Na entrega, a área determina o frete e mostra mínimo e estimativa; retirada não cobra frete. Voltar entre etapas ou fechar e reabrir o checkout durante a visita conserva o que foi preenchido. Nome, contato, endereço, observações e cupom não são gravados no armazenamento local; atualizar a página recupera somente o carrinho. A compra continua sem exigir conta de cliente.
 
 Em **Configurações → Cupons**, cadastre um código (3 a 32 letras, números, hífen ou sublinhado) e escolha **valor em reais** ou **porcentagem**. Você pode editar, desativar, reativar ou excluir cada cupom. O mesmo código pode existir em lojas diferentes, com regras independentes.
 

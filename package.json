@@ -11,6 +11,7 @@
     "test:storefront": "node --test --experimental-strip-types tests/storefront-theme.test.ts tests/storefront-editor.test.cjs",
     "test:coupons": "node --test --experimental-strip-types tests/coupons.test.ts tests/coupons-api.test.cjs tests/checkout-integration.test.cjs",
     "test:admin-managed": "node --test tests/admin-managed.test.cjs",
+    "test:usability": "node --test --experimental-strip-types tests/cart-draft.test.ts tests/admin-managed.test.cjs",
     "rotate:encryption-key": "node scripts/rotate-encryption-key.js"
   },
   "dependencies": {

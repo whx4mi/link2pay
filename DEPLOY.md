@@ -115,6 +115,8 @@ Validação local: `npm run test:coupons`, `npm run test:commerce`, `npm run tes
 
 ## Navegação modular — reorganização de 7/dez/2026
 
+**Usabilidade (8/dez/2026):** checklist do lojista em `/dashboard` usa o endpoint privado `/api/store/readiness` (loja derivada da sessão); aparência opcional ausente não impede o checklist essencial. Não exige migração adicional. O checkout público usa as mesmas APIs e migrações de catálogo/frete/cupons já documentadas. Carrinho persistente usa a chave `l2p_cart_<slug codificado>` no navegador, com validade de sete dias e dados mínimos; nenhum dado de contato/endereço é persistido. Testar recuperação após reload, isolamento entre lojas, retorno entre etapas, atualização de preço, cupom e pedido com entrega antes de publicar. `npm run test:usability` cobre os parsers e handlers relacionados; build e verificação de navegador continuam necessários.
+
 Esta reorganização não cria migração. Após publicar, o Admin inicia na visão geral e encontra clientes em `/admin/lojistas`, implantação em `/admin/implantacoes`, assinaturas, relatórios e auditoria nos módulos próprios. Alterações de plano/acesso ficam na ficha do cliente. O lojista passa a usar menu lateral e configurações por seção; o token MP fica em `/settings/pagamentos`, horários/frete em `/settings/operacao` e logo/capa em `/settings/identidade`. Rotas antigas de catálogo, aparência, cupons, pedidos e checkout são preservadas. A migração 016 e o SMTP continuam sendo pré-requisitos do cadastro assistido abaixo, quando ainda não instalados.
 
 Validar navegação desktop/celular, perfil de suporte sem opções de escrita, cadastro de produto/categoria e gravação independente de cada seção. Ver `docs/ARQUITETURA-PLATAFORMA.md`.

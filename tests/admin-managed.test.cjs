@@ -84,6 +84,8 @@ function harness() {
   const services = load(path.join(root, 'app/api/admin/services/route.ts'))
   const audit = load(path.join(root, 'app/api/admin/audit/route.ts'))
   const metrics = load(path.join(root, 'app/api/admin/metrics/route.ts'))
+  const readiness = load(path.join(root, 'app/api/store/readiness/route.ts'))
+  const orders = load(path.join(root, 'app/api/orders/route.ts'))
   async function response(result) { result = await result; return { status: result.status, body: await result.json() } }
   h.manage = (resource, method = 'GET', body = {}, target = A) => response(manage[method]({ method, url: `https://example.test/api/admin/stores/${target}/manage/${resource}`, json: async () => body, headers: new Headers() }, { params: Promise.resolve({ id: target, path: resource.split('/') }) }))
   h.create = body => response(onboard.POST({ json: async () => body }))
@@ -95,6 +97,8 @@ function harness() {
   h.audit = () => response(audit.GET())
   h.stores = () => response(access.GET())
   h.metrics = () => response(metrics.GET())
+  h.readiness = () => response(readiness.GET({ url: `https://example.test/api/store/readiness?store_id=${A}`, headers: new Headers({ 'x-store-id': A }) }))
+  h.orders = () => response(orders.GET({ url: 'https://example.test/api/orders', headers: new Headers() }))
   return h
 }
 const customer = () => ({ name: 'Loja assistida', email: ' Cliente@exemplo.test ', slug: 'loja-assistida', segment: 'outros', whatsapp: '', package: 'setup_support', setup_fee: 300, support_monthly_fee: 99.9, notes: 'Implantação combinada' })
@@ -324,4 +328,47 @@ test('indicadores e serviços voltam a carregar com as dependências instaladas'
   assert.equal(services.status, 200)
   assert.deepEqual(services.body.services, [])
   assert.equal(JSON.stringify(metrics.body).includes('PRIVATE'), false)
+})
+
+test('checklist usa somente a loja da sessão, não expõe credenciais e separa aparência opcional', async () => {
+  const h = harness()
+  h.rows.products.forEach(p => { p.active = true })
+  const result = await h.readiness()
+  assert.equal(result.status, 200)
+  assert.equal(result.body.steps.filter(s => s.required).length, 4)
+  assert.equal(result.body.steps.find(s => s.id === 'appearance').required, false)
+  assert.equal(result.body.steps.find(s => s.id === 'appearance').done, false)
+  assert.equal(result.body.steps.find(s => s.id === 'catalog').done, true)
+  assert.equal(JSON.stringify(result.body).includes('PRIVATE'), false)
+  h.rows.products[1].active = false
+  const noCatalog = await h.readiness()
+  assert.equal(noCatalog.body.steps.find(s => s.id === 'catalog').done, false)
+  h.ownStore.suspended = true
+  assert.equal((await h.readiness()).status, 403)
+  h.ownStore = null
+  assert.equal((await h.readiness()).status, 401)
+})
+
+test('checklist trata falha de consulta como indisponibilidade e aceita somente ausência explícita de tema opcional', async () => {
+  const h = harness()
+  h.tableError = 'products'
+  assert.equal((await h.readiness()).status, 503)
+  h.tableError = 'storefront_settings'
+  h.databaseError = { code: '42501', message: 'permission denied' }
+  assert.equal((await h.readiness()).status, 503)
+  h.databaseError = { code: '42P01', message: 'relation public.storefront_settings does not exist' }
+  const result = await h.readiness()
+  assert.equal(result.status, 200)
+  assert.ok(result.body.steps.find(s => s.id === 'appearance').description.includes('aguarda ativação'))
+  assert.equal(h.writes, 0)
+})
+
+test('pedidos do lojista distinguem lista vazia real de consulta indisponível', async () => {
+  const h = harness()
+  assert.deepEqual((await h.orders()).body, [])
+  h.tableError = 'orders'
+  const result = await h.orders()
+  assert.equal(result.status, 503)
+  assert.equal(result.body.length, undefined)
+  assert.ok(result.body.error.includes('carregar seus pedidos'))
 })

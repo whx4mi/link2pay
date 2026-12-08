@@ -18,10 +18,11 @@ export async function GET(req: NextRequest) {
     return NextResponse.json(data)
   }
 
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from('orders')
     .select('*')
     .eq('store_id', store.id)
     .order('created_at', { ascending: false })
+  if (error) return NextResponse.json({ error: 'Não foi possível carregar seus pedidos. Tente novamente.' }, { status: 503 })
   return NextResponse.json(data ?? [])
 }

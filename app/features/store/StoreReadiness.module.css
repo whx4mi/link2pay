@@ -1,0 +1,13 @@
+.checklist summary { cursor: pointer; font-size: 16px; }
+.checklist summary > span { display: inline-flex; flex-direction: column; vertical-align: top; max-width: calc(100% - 24px); }
+.subtitle, .description { display: block; color: var(--text-muted); font-size: 13px; line-height: 1.5; margin-top: 5px; }
+.progress { height: 5px; background: var(--border); border-radius: 5px; margin: 18px 0; overflow: hidden; }
+.progress span { display: block; height: 100%; background: var(--accent); }
+.steps { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.step { display: flex; gap: 12px; padding: 14px; border: 1px solid var(--border); border-radius: 12px; height: 100%; text-decoration: none; color: var(--text); }
+.step:hover { border-color: var(--accent); }
+.step strong { font-size: 14px; }
+.icon { flex-shrink: 0; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--border); }
+.icon[data-done=true] { color: var(--accent); background: var(--accent-dim); }
+.status { display: block; margin-top: 7px; color: var(--text-muted); font-size: 12px; }
+@media (max-width: 600px) { .steps { grid-template-columns: 1fr; } }
