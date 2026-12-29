@@ -3,6 +3,7 @@ import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { OrderItem, Product } from '@/types'
 import QrCode from '@/app/components/QrCode'
+import { presentationLabel } from '@/lib/inventory'
 
 const emptyItem = (): OrderItem => ({ name: '', quantity: 1, unit_price: 0 })
 
@@ -34,7 +35,7 @@ export default function NewOrder() {
       const first = prev[0]
       const empty = prev.length === 1 && !first.name && first.unit_price === 0
       const base = empty ? [] : prev
-      return [...base, { name: p.name, quantity: 1, unit_price: Number(p.price) }]
+      return [...base, { product_id: p.id, name: [p.name, presentationLabel(p)].filter(Boolean).join(' · '), quantity: 1, unit_price: Number(p.price) }]
     })
   }
 

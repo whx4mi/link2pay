@@ -45,8 +45,8 @@ export default function Documentacao() {
           <p className="text-muted" style={{ marginTop: 8, fontSize: 15 }}>
             Tudo o que você precisa para começar a vender com o Link2Pay: criar sua conta,
             conectar o Mercado Pago, montar seu catálogo e receber pagamentos com a sua
-            vitrine. <strong style={{ color: accent }}>Sem taxa por venda</strong> — o dinheiro
-            cai direto na sua conta.
+            vitrine. <strong style={{ color: accent }}>Sem comissão do Link2Pay</strong>.
+            As tarifas e os prazos do Mercado Pago continuam aplicáveis.
           </p>
         </header>
 
@@ -95,7 +95,8 @@ export default function Documentacao() {
         <Step n="3" title="Conectar o Mercado Pago">
           <p>
             O Link2Pay usa a <strong>sua conta do Mercado Pago</strong> para receber as vendas, então
-            o dinheiro cai <strong>direto na sua conta</strong> — sem intermediário e sem taxa por venda.
+            o dinheiro é recebido <strong>na sua conta</strong>, conforme as tarifas e os prazos do Mercado Pago,
+            sem comissão adicional do Link2Pay.
             Para isso, você cola o seu <strong>Access Token de produção</strong>. Passo a passo:
           </p>
           <ol style={{ paddingLeft: 20, marginTop: 12 }}>
@@ -184,7 +185,7 @@ export default function Documentacao() {
         <Step n="8" title="Teste grátis e assinatura">
           <p>
             Toda loja começa com <strong>60 dias grátis</strong>, com acesso a todos os recursos. Depois,
-            o acesso é mantido por uma assinatura de <strong>R$ 29,90/mês</strong> — <strong>sem taxa por venda</strong>.
+            o acesso é mantido por uma assinatura de <strong>R$ 29,90/mês</strong> — <strong>sem comissão do Link2Pay</strong>.
           </p>
           <p style={{ marginTop: 10 }}>
             Em <strong>Assinatura</strong> você vê quantos dias faltam e pode assinar (Pix/cartão) ou

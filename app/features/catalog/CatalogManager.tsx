@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { Product, Category } from '@/types'
 import { normalizeStoreSegment, type StoreSegment } from '@/lib/segments'
 import ModuleHeader, { ModuleState } from '@/app/components/platform/ModuleHeader'
+import { PRESENTATIONS, presentationLabel, type InventoryStock } from '@/lib/inventory'
 
 function isPro(store: { plan?: string; pro_until?: string | null } | null): boolean {
   if (!store || store.plan !== 'pro') return false
@@ -81,14 +82,24 @@ export default function CatalogManager({ view = 'list', productId }: { view?: 'l
   const fileRef = useRef<HTMLInputElement>(null)
 
   const [newCat, setNewCat] = useState('')
+  const [inventoryReady, setInventoryReady] = useState(false)
+  const [stocks, setStocks] = useState<InventoryStock[]>([])
+  const [presentation, setPresentation] = useState('unidade')
+  const [volume, setVolume] = useState('')
+  const [sku, setSku] = useState('')
+  const [units, setUnits] = useState('1')
+  const [stockEnabled, setStockEnabled] = useState(false)
+  const [stockId, setStockId] = useState('new')
+  const [stockCount, setStockCount] = useState('0')
 
   async function load() {
     setLoading(true); setError('')
     try {
       const read = async (url: string) => { const response = await storeFetch(url); const data = await response.json().catch(() => null); if (!response.ok || !data) throw new Error(data?.error || 'Não foi possível carregar o catálogo.'); return data }
-      const [store, products, categories] = await Promise.all([read('/api/store'), read('/api/products'), read('/api/categories')])
+      const [store, products, categories, inventory] = await Promise.all([read('/api/store'), read('/api/products'), read('/api/categories'), read('/api/inventory')])
+      setInventoryReady(inventory.available === true); setStocks(inventory.stocks || [])
       setPro(managed || isPro(store?.store ?? null)); setSegment(store?.store?.segment || 'outros'); setProducts(products); setCategories(categories)
-      if (productId) { const product = products.find((p: Product) => p.id === productId); if (!product) throw new Error('Produto não encontrado nesta loja.'); editProduct(product) }
+      if (productId) { const product = products.find((p: Product) => p.id === productId); if (!product) throw new Error('Produto não encontrado nesta loja.'); editProduct(product, inventory.stocks || []) }
     } catch (e) { setError(e instanceof TypeError ? 'Falha de conexão. Tente carregar o catálogo novamente.' : e instanceof Error ? e.message : 'Não foi possível carregar o catálogo.') }
     finally { setLoading(false) }
   }
@@ -100,7 +111,7 @@ export default function CatalogManager({ view = 'list', productId }: { view?: 'l
     if (fileRef.current) fileRef.current.value = ''
   }
 
-  function editProduct(p: Product) {
+  function editProduct(p: Product, currentStocks: InventoryStock[] = stocks) {
     setEditingId(p.id)
     setName(p.name)
     setPrice(String(p.price))
@@ -108,6 +119,9 @@ export default function CatalogManager({ view = 'list', productId }: { view?: 'l
     setDescription(p.description || '')
     setImageUrl(p.image_url || '')
     setSoldOut(!!p.sold_out)
+    setPresentation(p.presentation || 'unidade'); setVolume(p.volume || ''); setSku(p.sku || ''); setUnits(String(p.units_per_item || 1))
+    setStockEnabled(!!p.inventory_stock_id); setStockId(p.inventory_stock_id || 'new')
+    setStockCount(String(currentStocks.find(s => s.id === p.inventory_stock_id)?.on_hand || 0))
   }
 
   async function saveProduct() {
@@ -119,6 +133,14 @@ export default function CatalogManager({ view = 'list', productId }: { view?: 'l
     setSaving(true); setActionError('')
     try {
     const payload: Record<string, unknown> = { name, price: priceNum }
+    if (inventoryReady) {
+      Object.assign(payload, { presentation, volume: volume || null, sku: sku || null, units_per_item: Number(units), stock_enabled: stockEnabled, inventory_stock_id: stockEnabled && stockId !== 'new' ? stockId : null })
+      if (stockEnabled) {
+        const current = stocks.find(s => s.id === stockId)
+        if (!current || Number(stockCount) !== current.on_hand) Object.assign(payload, { stock_on_hand: Number(stockCount), ...(current ? { stock_revision: current.revision } : {}) })
+        if (!current) payload.stock_name = name
+      }
+    }
     if (pro) {
       payload.category_id = categoryId || null
       payload.description = description || null
@@ -238,6 +260,7 @@ export default function CatalogManager({ view = 'list', productId }: { view?: 'l
 
     </>}
     {!loading && !error && view === 'editor' && <>
+        {!inventoryReady && <p className="text-muted" role="status">Apresentações e controle de estoque aguardam ativação. O catálogo atual continua disponível.</p>}
         {/* Form de produto */}
         <div className="card mb-24">
           <div style={{ fontWeight: 600, marginBottom: '12px' }}>{editingId ? 'Editar produto' : 'Novo produto'}</div>
@@ -252,6 +275,24 @@ export default function CatalogManager({ view = 'list', productId }: { view?: 'l
               <input id="product-price" type="number" min={0} step={0.01} value={price} onChange={e => setPrice(e.target.value)} />
             </div>
           </div>
+
+          {inventoryReady && <fieldset disabled={saving} style={{ border: '1px solid var(--border)', borderRadius: 12, padding: 16, marginTop: 20, minWidth: 0 }}>
+            <legend style={{ padding: '0 8px', fontWeight: 700 }}>Apresentação e estoque</legend>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(145px, 1fr))', gap: 12 }}>
+              <div><label htmlFor="product-presentation">Apresentação</label><select id="product-presentation" value={presentation} onChange={e => setPresentation(e.target.value)}>{PRESENTATIONS.map(p => <option key={p.value} value={p.value}>{p.label}</option>)}</select></div>
+              <div><label htmlFor="product-volume">Volume / conteúdo</label><input id="product-volume" value={volume} onChange={e => setVolume(e.target.value)} maxLength={40} placeholder="350 ml, 2 L, 5 kg" /></div>
+              <div><label htmlFor="product-units">Unidades por apresentação</label><input id="product-units" type="number" min="1" max="10000" step="1" value={units} onChange={e => setUnits(e.target.value)} /></div>
+              <div><label htmlFor="product-sku">Código / SKU (opcional)</label><input id="product-sku" value={sku} onChange={e => setSku(e.target.value)} maxLength={60} /></div>
+            </div>
+            <label className="flex items-center gap-12" style={{ margin: '18px 0', cursor: 'pointer' }}><input type="checkbox" checked={stockEnabled} onChange={e => setStockEnabled(e.target.checked)} style={{ width: 'auto' }} />Controlar estoque deste produto</label>
+            {stockEnabled && <>
+              <label htmlFor="product-stock">Estoque compartilhado</label>
+              <select id="product-stock" value={stockId} onChange={e => { setStockId(e.target.value); setStockCount(String(stocks.find(s => s.id === e.target.value)?.on_hand || 0)) }}><option value="new">Criar estoque para este produto</option>{stocks.map(s => <option key={s.id} value={s.id}>{s.name} · {s.on_hand - s.reserved} unidades livres</option>)}</select>
+              <p className="text-muted" style={{ fontSize: 13, margin: '8px 0 14px' }}>Unidade, pack e fardo podem usar o mesmo estoque. Um pack de 6 reserva 6 unidades. O preço acima é o preço da apresentação inteira.</p>
+              <label htmlFor="product-stock-count">Saldo físico total (em unidades-base)</label><input id="product-stock-count" type="number" min="0" step="1" value={stockCount} onChange={e => setStockCount(e.target.value)} />
+              {stocks.find(s => s.id === stockId) && <p className="text-muted" style={{ fontSize: 13, marginTop: 8 }}>{stocks.find(s => s.id === stockId)!.reserved} unidades reservadas em pedidos. Ajustar este saldo afeta todas as apresentações vinculadas.</p>}
+            </>}
+          </fieldset>}
 
           {pro && (
             <>
@@ -299,8 +340,9 @@ export default function CatalogManager({ view = 'list', productId }: { view?: 'l
 
     </>}
     {!loading && !error && view === 'list' && <>
+      {inventoryReady && stocks.length > 0 && <section className="card mb-24"><h2 style={{ fontSize: 18, marginBottom: 12 }}>Estoque compartilhado</h2><div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12 }}>{stocks.map(s => <div key={s.id} style={{ border: '1px solid var(--border)', borderRadius: 10, padding: 14 }}><strong>{s.name}</strong><p style={{ fontSize: 24, fontWeight: 700, marginTop: 8 }}>{s.on_hand - s.reserved} <span style={{ fontSize: 12, fontWeight: 400 }}>livres</span></p><small className="text-muted">{s.on_hand} no saldo físico · {s.reserved} reservadas</small></div>)}</div><p className="text-muted" style={{ fontSize: 12, marginTop: 12 }}>Saldos em unidades-base. Atualize a página para conferir novas reservas.</p></section>}
       <div className="module-filters"><div className="field"><label htmlFor="catalog-search">Buscar produto</label><input id="catalog-search" type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Nome do produto ou serviço" /></div></div>
-      {visibleProducts.length === 0 ? <div className="card module-empty"><strong>{products.length ? 'Nenhum produto encontrado' : 'Seu catálogo está começando'}</strong><p>{products.length ? 'Tente buscar por outro nome.' : 'Cadastre o primeiro item para exibi-lo na vitrine.'}</p></div> : <div className="card module-table-card"><div className="module-table-wrap"><table className="module-table"><thead><tr><th>Produto</th><th>Categoria</th><th>Situação</th><th className="numeric">Preço</th><th /></tr></thead><tbody>{visibleProducts.map(p => <tr key={p.id}><td><div className="flex items-center gap-12">{p.image_url && <img src={p.image_url} alt="" width="40" height="40" style={{ objectFit: 'cover', borderRadius: 8 }} />}<strong>{p.name}</strong></div></td><td>{catName(p.category_id) || 'Sem categoria'}</td><td><span className={p.sold_out ? 'badge pending' : 'badge paid'}>{p.sold_out ? t.soldOutBadge : 'Disponível'}</span></td><td className="numeric">{Number(p.price).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</td><td><div className="catalog-row-actions"><a className="module-secondary" href={storeHref(`/products/${p.id}/editar`)}>Editar</a><details className="action-menu"><summary aria-label={`Mais ações para ${p.name}`}>···</summary><div>{pro && <button onClick={() => toggleSoldOut(p)}>{p.sold_out ? 'Disponibilizar item' : 'Marcar indisponível'}</button>}<button onClick={() => removeProduct(p.id)}>Remover do catálogo</button></div></details></div></td></tr>)}</tbody></table></div></div>}
+      {visibleProducts.length === 0 ? <div className="card module-empty"><strong>{products.length ? 'Nenhum produto encontrado' : 'Seu catálogo está começando'}</strong><p>{products.length ? 'Tente buscar por outro nome.' : 'Cadastre o primeiro item para exibi-lo na vitrine.'}</p></div> : <div className="card module-table-card"><div className="module-table-wrap"><table className="module-table"><thead><tr><th>Produto</th><th>Categoria</th><th>Situação</th><th className="numeric">Preço</th><th /></tr></thead><tbody>{visibleProducts.map(p => <tr key={p.id}><td><div className="flex items-center gap-12">{p.image_url && <img src={p.image_url} alt="" width="40" height="40" style={{ objectFit: 'cover', borderRadius: 8 }} />}<div><strong>{p.name}</strong><small style={{ display: 'block', marginTop: 4 }}>{presentationLabel(p)}{p.sku ? ` · ${p.sku}` : ''}</small></div></div></td><td>{catName(p.category_id) || 'Sem categoria'}</td><td><span className={p.sold_out || p.available_quantity === 0 ? 'badge pending' : 'badge paid'}>{p.sold_out ? t.soldOutBadge : p.available_quantity === 0 ? 'Sem estoque' : 'Disponível'}</span></td><td className="numeric">{Number(p.price).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</td><td><div className="catalog-row-actions"><a className="module-secondary" href={storeHref(`/products/${p.id}/editar`)}>Editar</a><details className="action-menu"><summary aria-label={`Mais ações para ${p.name}`}>···</summary><div>{pro && <button onClick={() => toggleSoldOut(p)}>{p.sold_out ? 'Disponibilizar item' : 'Marcar indisponível'}</button>}<button onClick={() => removeProduct(p.id)}>Remover do catálogo</button></div></details></div></td></tr>)}</tbody></table></div></div>}
     </>}
   </main>
 }

@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "test:convenience": "node --test --experimental-strip-types tests/inventory.test.ts tests/inventory-database.test.cjs tests/checkout-integration.test.cjs",
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
@@ -15,26 +16,27 @@
     "rotate:encryption-key": "node scripts/rotate-encryption-key.js"
   },
   "dependencies": {
+    "@supabase/ssr": "^0.5.2",
+    "@supabase/supabase-js": "^2.43.4",
+    "bcryptjs": "^2.4.3",
+    "jose": "^5.2.4",
+    "jsonwebtoken": "^9.0.2",
+    "mercadopago": "3.6.1",
     "next": "15.5.28",
+    "qrcode": "^1.5.3",
     "react": "19.2.0",
     "react-dom": "19.2.0",
-    "@supabase/supabase-js": "^2.43.4",
-    "@supabase/ssr": "^0.5.2",
-    "mercadopago": "3.6.1",
     "resend": "6.37.0",
-    "qrcode": "^1.5.3",
-    "bcryptjs": "^2.4.3",
-    "jsonwebtoken": "^9.0.2",
-    "uuid": "14.0.3",
-    "jose": "^5.2.4"
+    "uuid": "14.0.3"
   },
   "devDependencies": {
-    "@types/node": "^20",
-    "@types/react": "^19",
-    "@types/react-dom": "^19",
+    "@electric-sql/pglite": "^0.6.4",
     "@types/bcryptjs": "^2.4.6",
     "@types/jsonwebtoken": "^9.0.6",
+    "@types/node": "^20",
     "@types/qrcode": "^1.5.5",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
     "typescript": "^5"
   },
   "overrides": {

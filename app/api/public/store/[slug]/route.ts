@@ -5,6 +5,7 @@ import { isOpenNow, nextOpenLabel, type BusinessHours } from '@/lib/hours'
 import { parseDeliverySettings } from '@/lib/delivery'
 import { isMissingColumnError } from '@/lib/schemaCompatibility'
 import { isMissingThemeTable, readPublishedTheme } from '@/lib/storefrontTheme'
+import { withAvailability } from '@/lib/inventoryServer'
 
 // Sempre dinâmico: a vitrine deve refletir o catálogo em tempo real
 // (sem cache de fetch/rota do Next, que serviria dados desatualizados).
@@ -45,14 +46,20 @@ export async function GET(_req: Request, { params }: { params: Promise<{ slug: s
     return NextResponse.json({ error: 'Configuração de entrega indisponível. Fale com a loja.' }, { status: 503 })
   }
 
-  const { data: products, error: productsError } = await db
+  let productResult = await db
     .from('products')
-    .select('id, name, price, description, image_url, category_id, sold_out, sort_order')
+    .select('id, name, price, description, image_url, category_id, sold_out, sort_order, presentation, volume, units_per_item, inventory_stock_id')
     .eq('store_id', store.id)
     .eq('active', true)
     .order('sort_order', { ascending: true })
     .order('name', { ascending: true })
-  if (productsError) return NextResponse.json({ error: 'Catálogo temporariamente indisponível. Tente novamente.', code: 'CATALOG_UNAVAILABLE' }, { status: 503 })
+  if (isMissingColumnError(productResult.error, ['presentation', 'volume', 'units_per_item', 'inventory_stock_id'])) {
+    productResult = await db.from('products').select('id, name, price, description, image_url, category_id, sold_out, sort_order').eq('store_id', store.id).eq('active', true).order('sort_order').order('name') as typeof productResult
+  }
+  if (productResult.error) return NextResponse.json({ error: 'Catálogo temporariamente indisponível. Tente novamente.', code: 'CATALOG_UNAVAILABLE' }, { status: 503 })
+  let products
+  try { products = await withAvailability(db, store.id, productResult.data || []) }
+  catch { return NextResponse.json({ error: 'Não foi possível conferir a disponibilidade dos produtos.' }, { status: 503 }) }
 
   // Categorias só compõem a vitrine no plano Pro (cardápio completo).
   const { data: categories, error: categoriesError } = pro
@@ -103,6 +110,6 @@ export async function GET(_req: Request, { params }: { params: Promise<{ slug: s
       storefront_theme: theme,
     },
     categories: categories ?? [],
-    products: productsOut
+    products: productsOut.map(p => { const { inventory_stock_id: _stock, ...safe } = p as typeof p & { inventory_stock_id?: string }; return safe })
   }, { headers: { 'Cache-Control': 'no-store' } })
 }

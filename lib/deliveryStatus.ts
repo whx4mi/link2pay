@@ -2,7 +2,7 @@ import type { Order } from '@/types'
 
 export type DeliveryStatus = NonNullable<Order['delivery_status']>
 const CHAIN_DELIVERY: DeliveryStatus[] = ['recebido', 'confirmado', 'em_separacao', 'saiu_entrega', 'entregue']
-const CHAIN_PICKUP: DeliveryStatus[] = ['recebido', 'pronto_retirada', 'retirado']
+const CHAIN_PICKUP: DeliveryStatus[] = ['recebido', 'confirmado', 'pronto_retirada', 'retirado']
 export function chainFor(fulfillment?: string | null): DeliveryStatus[] { return fulfillment === 'pickup' ? CHAIN_PICKUP : CHAIN_DELIVERY }
 export function nextStatus(current: DeliveryStatus, fulfillment?: string | null): DeliveryStatus | null {
   const chain = chainFor(fulfillment), index = chain.indexOf(current)

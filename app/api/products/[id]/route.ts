@@ -1,6 +1,8 @@
 import { getStoreApiContext, validateProductCategory } from '@/lib/storeApiContext'
 import { NextRequest, NextResponse } from 'next/server'
 import { isStorePro } from '@/lib/store'
+import { hasInventoryFields, parseInventoryFields, InventoryValidationError } from '@/lib/inventory'
+import { inventoryError } from '@/lib/inventoryServer'
 
 // Edita um produto. Campos ricos só no plano Pro. RLS garante posse.
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -9,7 +11,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   if (context.response) return context.response
   const { store } = context
 
-  const body = await req.json()
+  const body = await req.json().catch(() => null)
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return NextResponse.json({ error: 'Dados inválidos.' }, { status: 400 })
   const patch: Record<string, unknown> = {}
 
   if (body?.name != null) {
@@ -41,6 +44,13 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     if (body?.sort_order !== undefined) patch.sort_order = Number(body.sort_order)
   }
 
+  if (hasInventoryFields(body)) {
+    try {
+      const fields = parseInventoryFields(body)
+      const { error } = await context.db.rpc('save_catalog_product', { p_store_id: store.id, p_product_id: id, p_data: { ...patch, ...fields } })
+      return error ? inventoryError(error) : NextResponse.json({ ok: true })
+    } catch (e) { if (e instanceof InventoryValidationError) return NextResponse.json({ error: e.message }, { status: 400 }); throw e }
+  }
   if (Object.keys(patch).length === 0) {
     return NextResponse.json({ error: 'Nada para atualizar' }, { status: 400 })
   }

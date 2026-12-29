@@ -39,7 +39,7 @@ export async function POST(req: NextRequest) {
       paid_at: new Date().toISOString()
     })
 
-    if (updated) {
+    if (updated && !updated.refund_required) {
       if (store.notify_email) {
         await sendPaymentConfirmationEmail(updated, store.notify_email)
       }

@@ -1,5 +1,21 @@
 # Deploy — GitHub → Vercel (Fase 1: multi-lojista)
 
+## Conveniência e página de apresentação — 29/dez/2026
+
+Implementação preparada localmente. **A migração 017 não foi aplicada no Supabase e não houve publicação nesta entrega.** A mensalidade permanece R$ 29,90 e o trial permanece 60 dias.
+
+1. Confirmar o projeto Supabase **`kiljjvheasxinbzlguyd`** e as migrações anteriores. Executar `scripts/migrations/017-convenience-inventory.sql` no SQL Editor. Ela cria estoque/reservas, apresentações e aceite, sem ajustar saldos de produtos antigos ou alterar assinaturas. Os pedidos anteriores conservam o fluxo legado.
+2. Conferir `inventory_stocks`, `inventory_reservations`, as colunas novas de `products`/`orders` e as funções `save_catalog_product` e `act_on_store_order`. A migração é transacional e reaplicável. Reservas são privadas e saldos só têm leitura do dono por RLS; as funções revalidam loja/acesso ou papel service_role.
+3. Validar primeiro em ambiente de teste: criar uma apresentação unitária e um pack de seis vinculados ao mesmo saldo; criar pedido; aceitar/concluir; recusar outro pedido; conferir reserva, baixa e liberação. Pagamentos reais exigem validação separada e contas apropriadas. Não preencher estoques de lojas reais com dados simulados.
+4. Configurar/verificar o agendador existente de `/api/cron`, com Bearer, para rodar com frequência compatível com as reservas (sugestão operacional: até cinco minutos). Os pedidos usam `expires_hours`; o cron libera pendentes vencidos. COD aceito e pagamentos aprovados não expiram como checkout abandonado. A vigência da preferência MP também é enviada explicitamente com `expires: true` e datas, conforme a [documentação do provedor](https://www.mercadopago.com.br/developers/pt/docs/checkout-pro-preferences/additional-settings/term-of-preference).
+5. Depois do schema e dos testes, o usuário pode fazer commit/push para publicar pela Vercel. Conferir `/`, cadastro/login, editor de produto, vitrine e pedidos. `/` agora é a página comercial; o painel continua em `/dashboard` e as vitrines em `/loja/[slug]`.
+
+Recusa de pedido pago ou aprovação tardia sinaliza `refund_required`; **o sistema não emite estorno automático**. Conferir e executar o estorno no provedor. Não marcar como resolvido apenas por recusar. Unidades digitadas livremente em pedidos manuais não movimentam estoque; selecionar produtos do catálogo preserva o vínculo e reserva o saldo.
+
+Validação local desta entrega: testes Node e PostgreSQL WASM (PGlite), build e navegador com Next real + Supabase HTTP local simulado. O PostgreSQL WASM usa uma conexão: as tentativas agendadas no teste não substituem ensaio de contenção entre conexões num Postgres de homologação. Produção, notificações/e-mails e MP real não foram exercitados.
+
+Em ausência explícita da migração, a vitrine conserva o catálogo legado; o editor informa ativação pendente e não promete salvar estoque. Erros de permissão/conexão continuam visíveis. Após habilitar saldos, não fazer rollback para uma aplicação antiga que ignore `product_id` e reservas sem antes planejar o atendimento dos pedidos em aberto.
+
 ## Variáveis de ambiente (Vercel + .env.local)
 
 | Variável | Valor |
@@ -15,12 +31,12 @@
 | `ADMIN_EMAILS` | Emails (separados por vírgula) com acesso ao `/admin` |
 | `NEXT_PUBLIC_URL` | URL pública do app (ex: `https://link2pay.vercel.app`) |
 
-> **Cron (lembrete/expiração):** o plano free do Vercel não permite Cron Jobs, então não há agendamento no `vercel.json`. O endpoint `/api/cron` continua existindo e protegido por `CRON_SECRET`. Para rodar automaticamente, use um agendador externo gratuito (ex.: cron-job.org) chamando uma vez por dia:
+> **Cron (lembrete/expiração):** este projeto não define agendamento no `vercel.json`. Mantenha o agendador externo existente e configure frequência compatível com as reservas (sugestão: até cinco minutos), após conferir os limites desse serviço. O endpoint `/api/cron` é protegido por `CRON_SECRET`.
 >
 > Envie `GET https://link2pay.vercel.app/api/cron` com o header
 > `Authorization: Bearer SEU_CRON_SECRET`. A rota falha fechada se o segredo não estiver configurado.
 >
-> (No plano Pro do Vercel dá pra voltar a usar `crons` no `vercel.json`.)
+> A documentação atual de Cron Jobs da Vercel permite execução diária no Hobby; isso não atende à frequência sugerida para reservas. A orientação antiga de que o Hobby não possui Cron Jobs estava incorreta. [Limites e funcionamento atuais](https://vercel.com/docs/schedules/cron-jobs/manage-cron-jobs). Não há mudança de agendador nesta publicação.
 
 > **Service role key:** https://supabase.com/dashboard/project/kiljjvheasxinbzlguyd/settings/api-keys
 

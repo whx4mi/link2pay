@@ -84,6 +84,15 @@ Painel separado (`/admin/*`) para o André (+ equipe) operarem o Link2Pay e seus
 
 ## 🔜 Próximas atualizações
 
+### Conveniência — estoque, apresentações e aceite (implementação local, 29/dez/2026)
+
+- Prioridade escolhida pelo usuário; **mensalidade de R$ 29,90 e trial de 60 dias preservados**.
+- Apresentação, volume, SKU e unidades por apresentação no catálogo. Estoque em unidades-base compartilhado entre unidade/pack/fardo; saldo físico, reservado e livre; ajuste com revisão concorrente. Não inclui composição de combos ou sincronização de estoque externo.
+- Migração `017-convenience-inventory.sql`: reserva transacional ao criar pedido, antes da preferência MP, baixa na conclusão e liberação em recusa/cancelamento permitido/expiração. Histórico de reservas não pode ser duplicado por repetição de status; paid tardio fica sinalizado para estorno e não reabre a venda.
+- Aceite/recusa com motivo, estados separados de pagamento, confirmação também na retirada, avanço com etapa esperada, atualização do painel e acompanhamento do cliente. Recusa paga exige estorno no provedor; não há estorno automático.
+- Página `/` de apresentação Link2Pay com marca fornecida, fotografia original, animações acessíveis e demonstração interativa. Painel e vitrines mantêm as rotas existentes; comunicação distingue comissão da plataforma e tarifas MP.
+- Validação: 79 testes + build aprovados; Next e navegador com Supabase HTTP local/PGlite verificaram o ciclo e checkout móvel. **017 e publicação continuam pendentes**; banco/MP/e-mails de produção não foram exercitados. Ver `DEPLOY.md` e skill versionada.
+
 ### Usabilidade do lojista e da vitrine — implementação local (8/dez/2026)
 
 - Checklist na visão geral com quatro etapas essenciais calculadas pelas configurações reais: dados, catálogo, pedidos na vitrine e recebimento; aparência publicada é opcional. Consulta por sessão/RLS, sem progresso manual ou exposição de token. Consulta indisponível aparece como erro com nova tentativa, sem progresso inventado.

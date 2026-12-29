@@ -15,6 +15,7 @@ import { parseDeliverySettings, quoteDelivery, DeliveryValidationError } from '@
 import { calculateOrderAmounts } from '@/lib/orderAmounts'
 import { CouponValidationError } from '@/lib/coupons'
 import { CouponUnavailableError, resolveCoupon } from '@/lib/couponServer'
+import { withAvailability } from '@/lib/inventoryServer'
 
 export const dynamic = 'force-dynamic'
 
@@ -111,15 +112,15 @@ export async function POST(req: NextRequest) {
       const requested = parseRequestedCatalogItems(items)
       const { data: products, error } = await db
         .from('products')
-        .select('id, name, price, active, sold_out')
+        .select('*')
         .eq('store_id', s.id)
         .eq('active', true)
         .in('id', requested.map(item => item.id))
       if (error) throw error
-      normItems = resolveCatalogItems(requested, products ?? []) as OrderItem[]
+      normItems = resolveCatalogItems(requested, await withAvailability(db, s.id, products ?? [])) as OrderItem[]
     } catch (error) {
       if (error instanceof PublicCheckoutValidationError) {
-        return NextResponse.json({ error: error.message }, { status: 400 })
+        return NextResponse.json({ error: error.message }, { status: error.status })
       }
       console.error('[Checkout] falha ao resolver catálogo', error)
       return NextResponse.json({ error: 'Não foi possível validar o carrinho.' }, { status: 503 })
@@ -222,6 +223,7 @@ export async function POST(req: NextRequest) {
       pay_on_delivery: order.pay_on_delivery,
     })
   } catch (err) {
+    if (err && typeof err === 'object' && 'code' in err && err.code === 'P0001') return NextResponse.json({ error: 'message' in err && String(err.message).includes('Estoque insuficiente') ? 'Estoque compartilhado insuficiente. Reduza as quantidades de unidade, pack ou fardo e tente novamente.' : 'O preço ou estoque mudou. Revise o carrinho atualizado.' }, { status: 409 })
     console.error('[Checkout público]', err)
     return NextResponse.json({ error: 'Não foi possível criar o pedido. Tente novamente.' }, { status: 500 })
   }

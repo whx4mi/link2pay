@@ -62,6 +62,6 @@ test('rastreio mantém atualização enquanto o COD entregue ainda aguarda cobra
   assert.equal(trackingComplete({ status: 'paid', fulfillment: 'delivery', delivery_status: 'entregue' }), true)
   assert.equal(trackingComplete({ status: 'paid', fulfillment: null }), true)
   assert.equal(trackingComplete({ status: 'pending', fulfillment: 'pickup', delivery_status: 'cancelado' }), true)
-  assert.equal(nextStatus('recebido', 'pickup'), 'pronto_retirada')
-  assert.deepEqual(chainFor('pickup'), ['recebido', 'pronto_retirada', 'retirado'])
+  assert.equal(nextStatus('recebido', 'pickup'), 'confirmado')
+  assert.deepEqual(chainFor('pickup'), ['recebido', 'confirmado', 'pronto_retirada', 'retirado'])
 })

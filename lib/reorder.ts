@@ -1,5 +1,5 @@
 export interface SavedCartItem { id: string; quantity: number; unit_price?: number }
-interface CurrentProduct { id: string; name: string; price: number; sold_out?: boolean }
+interface CurrentProduct { id: string; name: string; price: number; sold_out?: boolean; available_quantity?: number }
 
 export function parseSavedCart(raw: string | null): SavedCartItem[] {
   try {
@@ -21,11 +21,12 @@ export function rebuildCart(saved: SavedCartItem[], products: CurrentProduct[]) 
   const cart: Record<string, number> = {}, unavailable: string[] = [], priceChanged: string[] = []
   for (const item of saved) {
     const product = catalog.get(item.id)
-    if (!product || product.sold_out || !Number.isFinite(Number(product.price)) || Number(product.price) < 0) {
+    if (!product || product.sold_out || product.available_quantity === 0 || !Number.isFinite(Number(product.price)) || Number(product.price) < 0) {
       unavailable.push(product?.name || 'Produto removido')
       continue
     }
-    cart[item.id] = item.quantity
+    cart[item.id] = Math.min(item.quantity, product.available_quantity ?? item.quantity)
+    if (cart[item.id] < item.quantity) unavailable.push(`${product.name} (quantidade reduzida ao saldo disponível)`)
     if (item.unit_price !== undefined && Math.round(item.unit_price * 100) !== Math.round(Number(product.price) * 100)) priceChanged.push(product.name)
   }
   return { cart, unavailable, priceChanged }

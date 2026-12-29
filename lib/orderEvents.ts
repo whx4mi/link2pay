@@ -34,8 +34,11 @@ export async function setDeliveryStatus(
     }
   }
 
-  const { data, error } = await db.from('orders').update(patch).eq('id', order.id).select('*').maybeSingle()
+  let query = db.from('orders').update(patch).eq('id', order.id).eq('status', order.status)
+  if (order.delivery_status) query = query.eq('delivery_status', order.delivery_status)
+  const { data, error } = await query.select('*').maybeSingle()
   if (error) { console.error('[setDeliveryStatus]', error); return null }
+  if (!data) return null
   await logOrderEvent(order.id, status, by)
   if (patch.status === 'paid') await logOrderEvent(order.id, 'pago_na_entrega', by)
   return (data ?? null) as Order | null

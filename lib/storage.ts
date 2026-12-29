@@ -24,7 +24,17 @@ export async function getOrderByPreferenceId(
 }
 
 export async function saveOrder(order: Order): Promise<void> {
-  const { error } = await supabaseAdmin().from(TABLE).upsert(order, { onConflict: 'id' })
+  const { error } = await supabaseAdmin().from(TABLE).insert(order)
+  if (error) throw error
+}
+
+// Attach the provider result without resetting status if a webhook arrived first.
+export async function attachOrderPayment(id: string, fields: Pick<Order, 'payment_link' | 'mp_preference_id' | 'whatsapp_message'>): Promise<void> {
+  const { data, error } = await supabaseAdmin().from(TABLE).update(fields).eq('id', id).select('id').maybeSingle()
+  if (error || !data) throw error || new Error('Pedido indisponível ao salvar o link de pagamento.')
+}
+export async function cancelUnpaidOrder(id: string): Promise<void> {
+  const { error } = await supabaseAdmin().from(TABLE).update({ status: 'cancelled', delivery_status: 'cancelado' }).eq('id', id).eq('status', 'pending')
   if (error) throw error
 }
 

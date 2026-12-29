@@ -33,20 +33,25 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Confira quantidades, preços e desconto do pedido.' }, { status: 400 })
   }
 
-  const order = await createStoreOrder(store, {
-    customer_name,
-    customer_contact,
-    customer_email,
-    items,
-    discount,
-    payment_methods,
-    expires_hours,
-    source: 'manual',
-  })
+  try {
+    const order = await createStoreOrder(store, {
+      customer_name,
+      customer_contact,
+      customer_email,
+      items,
+      discount,
+      payment_methods,
+      expires_hours,
+      source: 'manual',
+    })
 
-  return NextResponse.json({
-    id: order.id,
-    payment_link: order.payment_link,
-    whatsapp_message: order.whatsapp_message,
-  })
+    return NextResponse.json({
+      id: order.id,
+      payment_link: order.payment_link,
+      whatsapp_message: order.whatsapp_message,
+    })
+  } catch (error) {
+    if (error && typeof error === 'object' && 'code' in error && error.code === 'P0001') return NextResponse.json({ error: 'O preço ou estoque mudou. Confira os produtos e tente novamente.' }, { status: 409 })
+    return NextResponse.json({ error: 'Não foi possível criar o link de pagamento. Confira o pedido antes de repetir.' }, { status: 503 })
+  }
 }

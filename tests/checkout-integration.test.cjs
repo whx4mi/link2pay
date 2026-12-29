@@ -40,11 +40,15 @@ function harness() {
     '@/lib/hours': { isOpenNow: () => state.open, nextOpenLabel: () => null },
     '@/lib/email': { sendNewOrderEmail: async () => {} },
     '@/lib/crypto': { decrypt: () => 'TEST_ONLY' },
-    '@/lib/storage': { saveOrder: async order => { state.orders.push(order) } },
+    '@/lib/storage': {
+      saveOrder: async order => { if (state.saveError) throw state.saveError; state.orders.push({ ...order }) },
+      attachOrderPayment: async (id, fields) => { if (state.attachError) throw state.attachError; Object.assign(state.orders.find(o => o.id === id), fields) },
+      cancelUnpaidOrder: async id => { const order=state.orders.find(o=>o.id===id); if (order?.status==='pending') order.status='cancelled' },
+    },
     uuid: { v4: () => 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' },
     mercadopago: {
       MercadoPagoConfig: class {},
-      Preference: class { async create({ body }) { state.preferences.push(body); return { id: 'test-preference', init_point: 'https://example.test/pay' } } },
+      Preference: class { async create({ body }) { assert.ok(state.orders.some(o=>o.id===body.external_reference),'reservation precedes payment'); if(state.providerError) throw state.providerError; state.preferences.push(body); return { id: 'test-preference', init_point: 'https://example.test/pay' } } },
     },
   }
   function load(file) {
@@ -97,6 +101,16 @@ test('checkout online envia ao MP o mesmo total salvo, com linha de entrega', as
   const items = h.preferences[0].items
   assert.equal(items.find(i => i.id === 'delivery-fee').unit_price, 4.5)
   assert.equal(items.reduce((s, i) => s + Math.round(i.unit_price * 100) * i.quantity, 0), Math.round(h.orders[0].total * 100))
+})
+
+test('reserva recusada pelo banco não emite preferência; falha de provedor libera pedido pendente', async () => {
+  const stock = harness(); stock.saveError={code:'P0001',message:'Estoque insuficiente'}
+  assert.equal((await stock.post({pay_on_delivery:false})).status,409)
+  assert.equal(stock.orders.length,0);assert.equal(stock.preferences.length,0)
+  const provider=harness();provider.providerError=new Error('Simulated offline provider')
+  assert.equal((await provider.post({pay_on_delivery:false})).status,500)
+  assert.equal(provider.orders[0].status,'cancelled')
+  assert.equal(provider.preferences.length,0)
 })
 
 test('retirada e entrega legada não cobram frete; valor aberto não cria entrega', async () => {

@@ -11,7 +11,7 @@ export default function SiteChrome() {
   const pathname = usePathname() || ''
   // Páginas do cliente final (não devem ver o suporte da plataforma).
   const isCustomerPage = pathname.startsWith('/loja') || pathname.startsWith('/p/')
-  if (pathname === '/loja' || pathname.startsWith('/loja/') || isPlatformPath(pathname)) return null
+  if (pathname === '/' || pathname === '/loja' || pathname.startsWith('/loja/') || isPlatformPath(pathname)) return null
 
   const year = new Date().getFullYear()
   const waSupport = `https://wa.me/${SUPPORT_WHATSAPP}?text=${encodeURIComponent('Olá! Preciso de ajuda com o Link2Pay.')}`

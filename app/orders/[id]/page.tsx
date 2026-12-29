@@ -67,6 +67,7 @@ export default function OrderDetail() {
     <>
 
       <div className="page" style={{ maxWidth: '680px' }}>
+        {order.fulfillment && <div className="card mb-16"><strong>{order.acceptance_status === 'pending' ? 'Aguardando aceite' : order.acceptance_status === 'rejected' ? 'Pedido recusado ou cancelado' : order.acceptance_status === 'accepted' ? 'Pedido aceito' : 'Operação do pedido'}</strong>{order.rejection_reason && <p>{order.rejection_reason}</p>}<a href="/dashboard/entregas">Abrir pedidos e entregas →</a>{order.refund_required && <p role="alert" className="error-msg">Pagamento recebido em pedido encerrado. Providencie o estorno no Mercado Pago; não há estorno automático.</p>}</div>}
         {returnStatus === 'success' && order.status !== 'paid' && (
           <div style={{ background: 'rgba(250,173,20,0.1)', border: '1px solid var(--warning)', borderRadius: 'var(--radius)', padding: '12px 16px', marginBottom: '16px', color: 'var(--warning)' }}>
             ⏳ Pagamento em processamento. Aguarde a confirmação do Mercado Pago.

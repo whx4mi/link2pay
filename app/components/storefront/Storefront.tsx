@@ -2,8 +2,10 @@
 import type { CSSProperties, ReactNode } from 'react'
 import { buttonTextColor, contrastRatio, type StorefrontTheme } from '@/lib/storefrontTheme'
 import styles from './Storefront.module.css'
+import { presentationLabel, type PresentationData } from '@/lib/inventory'
 
-export interface StorefrontProductData {
+export interface StorefrontProductData extends PresentationData {
+  available_quantity?: number
   id: string; name: string; price: number; description?: string | null; image_url?: string | null; sold_out?: boolean; category_id?: string | null
 }
 export interface StorefrontBrand {
@@ -51,12 +53,13 @@ export function StorefrontProduct({ product: p, theme, qty = 0, selfservice = fa
     <div className={styles.productInfo}>
       <div className={styles.productTitle}><h3>{p.name}</h3><span className={styles.price}>{Number(p.price).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</span></div>
       {p.sold_out && <span className={styles.soldOut}>{soldOutLabel}</span>}
+      {presentationLabel(p) && <p className={styles.description}>{presentationLabel(p)}</p>}
       {theme.show_descriptions && p.description && <p className={styles.description}>{p.description}</p>}
       {(selfservice || preview) && !p.sold_out && <div className={styles.actions}>
         {qty === 0 ? <button type="button" className="primary" aria-label={`Adicionar ${p.name}`} disabled={preview} onClick={() => onSetQty?.(p.id, 1)}>+ Adicionar</button> : <>
           <button type="button" className="secondary" aria-label={`Diminuir ${p.name}`} onClick={() => onSetQty?.(p.id, qty - 1)}>−</button>
           <span aria-label={`Quantidade de ${p.name}`}>{qty}</span>
-          <button type="button" className="secondary" aria-label={`Aumentar ${p.name}`} disabled={qty >= 999} onClick={() => onSetQty?.(p.id, Math.min(999, qty + 1))}>+</button>
+          <button type="button" className="secondary" aria-label={`Aumentar ${p.name}`} disabled={qty >= Math.min(999, p.available_quantity ?? 999)} onClick={() => onSetQty?.(p.id, Math.min(999, p.available_quantity ?? 999, qty + 1))}>+</button>
         </>}
       </div>}
     </div>

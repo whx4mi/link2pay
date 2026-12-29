@@ -9,6 +9,7 @@ import * as category from '@/app/api/categories/[id]/route'
 import * as storefront from '@/app/api/storefront/route'
 import * as coupons from '@/app/api/coupons/route'
 import * as orders from '@/app/api/orders/route'
+import * as inventory from '@/app/api/inventory/route'
 
 export const dynamic = 'force-dynamic'
 type Handler = (req: NextRequest, context: { params: Promise<{ id: string }> }) => Promise<Response>
@@ -20,6 +21,7 @@ async function dispatch(req: NextRequest, { params }: { params: Promise<{ id: st
   const key = path.join('/')
   const method = req.method
   const simple: Record<string, Partial<Record<string, unknown>>> = {
+    inventory: { GET: inventory.GET },
     store: { GET: store.GET, POST: store.POST }, products: { GET: products.GET, POST: products.POST },
     'products/upload': { POST: upload.POST }, categories: { GET: categories.GET, POST: categories.POST },
     storefront: { GET: storefront.GET, PUT: storefront.PUT },

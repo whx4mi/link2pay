@@ -7,7 +7,7 @@ import type { VitrineStore } from './types'
 import Overlay from './StorefrontOverlay'
 import styles from './StorefrontCheckout.module.css'
 
-interface CartLine { id: string; name: string; unit_price: number; quantity: number }
+interface CartLine { id: string; name: string; unit_price: number; quantity: number; available_quantity?: number }
 type Field = 'name' | 'address' | 'zone' | 'change'
 const fieldIds: Record<Field, string> = { name: 'checkout-name', address: 'checkout-address', zone: 'checkout-zone', change: 'checkout-change' }
 const stepTitles = ['Seu carrinho', 'Como receber seu pedido', 'Revise e confirme']
@@ -38,6 +38,7 @@ export default function StorefrontCheckout({ open, slug, items, total, store, on
   const [couponError, setCouponError] = useState('')
   const [applying, setApplying] = useState(false)
   const heading = useRef<HTMLHeadingElement>(null), errorBox = useRef<HTMLDivElement>(null)
+  const sending = useRef(false)
   const busy = submitting || applying
   const cartSignature = JSON.stringify(items.map(i => [i.id, i.quantity, i.unit_price]))
   const coupon = couponQuote?.signature === cartSignature && couponQuote.code === couponCode.trim().toUpperCase() ? couponQuote : null
@@ -92,7 +93,7 @@ export default function StorefrontCheckout({ open, slug, items, total, store, on
     else if (step === 1 && checkDetails()) setStep(2)
   }
   async function submit() {
-    if (busy || !items.length || store.is_open === false) return
+    if (sending.current || busy || !items.length || store.is_open === false) return
     if (!checkCoupon() || !checkDetails()) return
     if (grandTotal <= 0) { report('O total após o desconto deve ser maior que zero.'); return }
     if (!canOnline && !canDelivery) { report('A loja não tem uma forma de pagamento disponível.'); return }
@@ -100,21 +101,21 @@ export default function StorefrontCheckout({ open, slug, items, total, store, on
     if (payMode === 'on_delivery' && payMethod === 'dinheiro' && change !== null && (!Number.isFinite(change) || change < grandTotal)) {
       failFields(2, { change: 'Informe um valor para troco igual ou maior que o total.' }); return
     }
-    setSubmitting(true); setError('')
+    sending.current = true; setSubmitting(true); setError('')
     try {
       const res = await fetch('/api/public/checkout', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ slug, customer_name: name, customer_contact: contact, items: items.map(i => ({ id: i.id, quantity: i.quantity })), fulfillment, delivery_zone_id: fulfillment === 'delivery' ? zoneId : null, expected_total: grandTotal, coupon_code: coupon?.code, address: fulfillment === 'delivery' ? address : null, notes, pay_on_delivery: payMode === 'on_delivery', pay_method: payMode === 'on_delivery' ? payMethod : null, change_for: payMode === 'on_delivery' && payMethod === 'dinheiro' ? change : null }),
       })
       const data = await res.json()
-      if (res.status === 409) { setCouponQuote(null); await onChanged(); setStep(0); report('O catálogo foi atualizado. Revise os itens e o total antes de enviar novamente.'); return }
+      if (res.status === 409) { setCouponQuote(null); await onChanged(); setStep(0); report(data.error || 'O catálogo foi atualizado. Revise os itens e o total antes de enviar novamente.'); return }
       if (res.ok && data.id) onDone(data.id)
       else {
         if (res.status === 400 && couponCode.trim()) { setCouponQuote(null); setStep(0) }
         report(data.error || 'Não foi possível enviar o pedido.')
       }
     } catch { report('Não foi possível conectar. Seus dados foram mantidos; confira a conexão e tente novamente.') }
-    finally { setSubmitting(false) }
+    finally { sending.current = false; setSubmitting(false) }
   }
 
   if (!open) return null
@@ -137,7 +138,7 @@ export default function StorefrontCheckout({ open, slug, items, total, store, on
                 <div className="flex items-center gap-8">
                   <button type="button" className="secondary" aria-label={`Diminuir ${item.name} no carrinho`} onClick={() => onSetQty(item.id, item.quantity - 1)}>−</button>
                   <span aria-label={`Quantidade de ${item.name} no carrinho`}>{item.quantity}</span>
-                  <button type="button" className="secondary" aria-label={`Aumentar ${item.name} no carrinho`} disabled={item.quantity >= 999} onClick={() => onSetQty(item.id, item.quantity + 1)}>+</button>
+                  <button type="button" className="secondary" aria-label={`Aumentar ${item.name} no carrinho`} disabled={item.quantity >= Math.min(999, item.available_quantity ?? 999)} onClick={() => onSetQty(item.id, item.quantity + 1)}>+</button>
                 </div>
               </div>)}
               <button type="button" className={`secondary ${styles.continueShopping}`} onClick={onClose}>Continuar comprando</button>

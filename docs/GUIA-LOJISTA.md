@@ -1,5 +1,17 @@
 # Link2Pay — Guia do Lojista
 
+## Conveniência: apresentações, estoque e aceite
+
+Após a ativação do módulo, o editor em **Catálogo → Editar produto** permite informar apresentação (lata, garrafa, pack, fardo etc.), volume, SKU opcional e unidades por apresentação. O preço cadastrado é o preço da apresentação inteira.
+
+Para compartilhar estoque, cadastre a primeira apresentação com controle ligado e saldo em **unidades-base**. Na próxima apresentação, escolha o mesmo estoque e informe a quantidade contida: por exemplo, unidade = 1, pack = 6. O saldo físico inclui unidades reservadas; o catálogo mostra físico, reservado e livre. Um ajuste não pode ficar abaixo das reservas e exige recarregar caso outro pedido tenha alterado o saldo.
+
+Em **Entregas**, os pedidos novos ficam em **Aguardando aceite**. Confira itens e condições, então aceite ou recuse com um motivo. Pedidos on-line precisam do pagamento confirmado antes do aceite. Depois, avance uma etapa por vez. Retirada também passa por confirmação antes de ficar pronta.
+
+O estoque é reservado ao criar o pedido, baixado ao concluir entrega/retirada e liberado em recusa/cancelamento permitido ou expiração. Em cobrança manual sem entrega/retirada, a confirmação de pagamento baixa a reserva. Use produtos selecionados do catálogo para movimentar estoque: itens digitados livremente não estão vinculados a um saldo.
+
+Se um pedido pago for recusado, ou um pagamento chegar após seu encerramento, o sistema indica necessidade de estorno. O lojista precisa conferir e providenciar o estorno no Mercado Pago; a recusa não realiza estorno automático. O cliente vê o motivo e o estado do aceite no acompanhamento.
+
 **Receba por Pix, crédito e débito sem maquininha — e ainda tenha um cardápio digital e uma vitrine própria para vender pelo WhatsApp.**
 
 ---
@@ -17,15 +29,15 @@ Funciona para lanchonete, restaurante, delivery, loja de roupas, brechó, salão
 
 ## Por que usar (em vez da maquininha)
 
-- **Sem taxa por venda.** A maquininha tira um percentual de cada venda; aqui você paga uma **mensalidade fixa** e mantém sua margem inteira.
+- **Sem comissão do Link2Pay.** Você paga uma mensalidade fixa pelo sistema. As tarifas de processamento do Mercado Pago continuam aplicáveis.
 - **Sem equipamento.** Não precisa de maquininha nem de loja virtual: tudo pelo celular.
-- **O dinheiro é seu, na hora.** O pagamento é processado pelo Mercado Pago e cai direto na sua conta.
+- **Recebimento na sua conta Mercado Pago.** Os prazos dependem da sua conta, do meio de pagamento e das condições do provedor.
 
 ## Quanto custa
 
 - **R$ 29,90 por mês**, com acesso a tudo.
 - **60 dias de teste grátis** ao criar sua conta.
-- **Sem taxa por venda** — você só paga a mensalidade.
+- **Sem comissão do Link2Pay** sobre as vendas; tarifas de pagamento e serviços opcionais são separados.
 
 Ao fim do teste, você assina pelo próprio painel: **cobrança automática** (Pix Automático ou cartão, renova sozinho) ou **pagamento avulso** mês a mês (Pix/cartão). Seus produtos e dados continuam salvos mesmo se você pausar.
 
@@ -105,7 +117,7 @@ Na página pública do pedido, o status atualiza a cada 15 segundos enquanto a p
 
 **Preciso de site ou loja virtual?** Não. Você usa o painel e a vitrine prontos; é só divulgar seu link.
 
-**Já tenho maquininha.** A maquininha cobra um percentual por venda. No Link2Pay a mensalidade é fixa e não há taxa por venda — sua margem fica com você.
+**Já tenho maquininha.** O Link2Pay organiza pedidos e cobranças por link, com mensalidade fixa e sem comissão da plataforma. O processamento on-line também tem tarifas do Mercado Pago.
 
 **Serve para vender presencialmente?** Sim. Use o QR Code: o cliente aponta a câmera e paga ali no balcão.
 

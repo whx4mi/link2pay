@@ -106,6 +106,10 @@ export default function PublicOrder() {
         <button className="secondary" style={{ padding: '6px 12px', marginTop: 6 }} onClick={() => setRefreshKey(k => k + 1)}>Atualizar agora</button>
       </div>
 
+      {order.acceptance_status === 'pending' && <div className="card mb-16" role="status"><h2 style={{ fontSize: 18, marginBottom: 8 }}>Pedido enviado. Aguardando aceite da loja.</h2><p className="text-muted">A loja ainda vai confirmar a disponibilidade e o preparo. {order.status === 'paid' ? 'Seu pagamento já foi confirmado.' : !order.pay_on_delivery ? 'O aceite será liberado após a confirmação do pagamento.' : 'O pagamento será feito na entrega ou retirada.'}</p></div>}
+      {order.acceptance_status === 'accepted' && <div className="card mb-16" role="status"><strong>Pedido aceito pela loja</strong>{order.accepted_at && <p className="text-muted">{eventDate(order.accepted_at)}</p>}</div>}
+      {order.acceptance_status === 'rejected' && <div className="card mb-16" role="status"><h2 style={{ fontSize: 18 }}>Pedido não será atendido</h2><p>{order.rejection_reason || 'Entre em contato com a loja.'}</p>{order.refund_required && <p className="text-muted">O pagamento foi recebido. A loja precisa providenciar o estorno pelo meio de pagamento. Esta mensagem não confirma um estorno realizado.</p>}</div>}
+
       {order.status === 'paid' ? (
         <div className="success-banner mb-16">
           <h2>✅ Pagamento confirmado!</h2>
@@ -204,7 +208,7 @@ export default function PublicOrder() {
         </div>
       )}
 
-      {order.status === 'pending' && !order.pay_on_delivery && order.payment_link && (
+      {order.status === 'pending' && order.acceptance_status !== 'rejected' && order.delivery_status !== 'cancelado' && !order.pay_on_delivery && order.payment_link && (
         <div className="card" style={{ textAlign: 'center' }}>
           <a href={order.payment_link} target="_blank" rel="noreferrer">
             <button className="primary" style={{ width: '100%', padding: '14px', fontSize: '16px' }}>

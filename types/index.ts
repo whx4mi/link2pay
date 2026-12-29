@@ -1,4 +1,6 @@
 export interface OrderItem {
+  product_id?: string
+  presentation?: string
   name: string
   quantity: number
   unit_price: number
@@ -13,6 +15,12 @@ export interface Category {
 }
 
 export interface Product {
+  presentation?: string
+  volume?: string | null
+  sku?: string | null
+  units_per_item?: number
+  inventory_stock_id?: string | null
+  available_quantity?: number
   id: string
   store_id: string
   name: string
@@ -27,6 +35,10 @@ export interface Product {
 }
 
 export interface Order {
+  acceptance_status?: 'not_required' | 'pending' | 'accepted' | 'rejected'
+  accepted_at?: string | null
+  rejection_reason?: string | null
+  refund_required?: boolean
   id: string
   store_id?: string
   customer_name: string

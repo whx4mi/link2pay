@@ -31,8 +31,11 @@ export async function GET(req: NextRequest) {
     const expiresAt = created + (o.expires_hours || 24) * 3600 * 1000
 
     if (now > expiresAt) {
-      await db.from('orders').update({ status: 'expired' }).eq('id', o.id)
-      expired++
+      // Accepted COD is an active sale, not an unpaid online checkout.
+      if (o.pay_on_delivery && o.fulfillment && (o.acceptance_status === 'accepted' || (o.delivery_status && o.delivery_status !== 'recebido'))) continue
+      const { data, error } = await db.from('orders').update({ status: 'expired' }).eq('id', o.id).eq('status', 'pending').select('id').maybeSingle()
+      if (error) return NextResponse.json({ error: 'Não foi possível expirar as reservas.' }, { status: 503 })
+      if (data) expired++
       continue
     }
 

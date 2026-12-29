@@ -11,8 +11,10 @@ import StorefrontCheckout from '@/app/components/storefront/StorefrontCheckout'
 import Overlay from '@/app/components/storefront/StorefrontOverlay'
 import type { VitrineStore } from '@/app/components/storefront/types'
 import { cartStorageKey, readCartDraft, serializeCartDraft } from '@/lib/cartDraft'
+import { presentationLabel, type PresentationData } from '@/lib/inventory'
 
-interface VitrineProduct {
+interface VitrineProduct extends PresentationData {
+  available_quantity?: number
   id: string; name: string; price: number
   description?: string | null; image_url?: string | null
   category_id?: string | null; sold_out?: boolean
@@ -125,7 +127,7 @@ export default function Vitrine() {
     setCart(c => {
       const next = { ...c }
       if (qty <= 0) delete next[id]
-      else next[id] = Math.min(999, Math.floor(qty))
+      else { const maximum = Math.min(999, products.find(p => p.id === id)?.available_quantity ?? 999); if (maximum > 0) next[id] = Math.min(maximum, Math.floor(qty)); else delete next[id] }
       return next
     })
   }
@@ -133,7 +135,7 @@ export default function Vitrine() {
   const cartItems = useMemo(() =>
     products
       .filter(p => cart[p.id] > 0)
-      .map(p => ({ id: p.id, name: p.name, unit_price: Number(p.price), quantity: cart[p.id] })),
+      .map(p => ({ id: p.id, name: [p.name, presentationLabel(p)].filter(Boolean).join(' · '), unit_price: Number(p.price), quantity: cart[p.id], available_quantity: p.available_quantity })),
     [products, cart])
   const cartCount = cartItems.reduce((a, i) => a + i.quantity, 0)
   const cartTotal = cartItems.reduce((a, i) => a + i.unit_price * i.quantity, 0)

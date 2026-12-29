@@ -32,5 +32,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     .order('created_at', { ascending: true })
   if (eventsError) return NextResponse.json({ error: 'Histórico temporariamente indisponível.' }, { status: 503 })
 
-  return NextResponse.json({ ...data, events: events ?? [] }, { headers: { 'Cache-Control': 'no-store' } })
+  let acceptance = await db.from('orders').select('acceptance_status, accepted_at, rejection_reason, refund_required').eq('id', id).maybeSingle()
+  if (isMissingColumnError(acceptance.error, ['acceptance_status', 'accepted_at', 'rejection_reason', 'refund_required'])) acceptance = { data: null, error: null } as typeof acceptance
+  if (acceptance.error) return NextResponse.json({ error: 'Aceite temporariamente indisponível.' }, { status: 503 })
+  return NextResponse.json({ ...data, ...acceptance.data, events: events ?? [] }, { headers: { 'Cache-Control': 'no-store' } })
 }

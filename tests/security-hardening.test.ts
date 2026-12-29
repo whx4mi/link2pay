@@ -29,7 +29,7 @@ test('checkout ignora nome/preço do cliente e usa o catálogo', () => {
     price: 19.9,
     active: true,
     sold_out: false,
-  }]), [{ name: 'Produto real', quantity: 2, unit_price: 19.9 }])
+  }]), [{ product_id: PRODUCT_ID, name: 'Produto real', quantity: 2, unit_price: 19.9 }])
 })
 
 test('checkout rejeita IDs duplicados, ausentes e produtos indisponíveis', () => {
