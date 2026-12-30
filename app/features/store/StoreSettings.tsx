@@ -41,6 +41,7 @@ export default function StoreSettings({ section = 'details' }: { section?: Setti
   const [hours, setHours] = useState<BusinessHours>({})
   const [deliverySettings, setDeliverySettings] = useState(defaultDeliverySettings)
   const [deliveryPricingAvailable, setDeliveryPricingAvailable] = useState(false)
+  const [distancePricingAvailable, setDistancePricingAvailable] = useState(false)
   const [uploading, setUploading] = useState('')
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -73,6 +74,7 @@ export default function StoreSettings({ section = 'details' }: { section?: Setti
           setOpenAmountLabel(d.store.open_amount_label || '')
           setHours((d.store.business_hours as BusinessHours) || {})
           setDeliverySettings(parseDeliverySettings(d.store.delivery_settings))
+          setDistancePricingAvailable(!!d.store.distance_pricing_available)
           setDeliveryPricingAvailable(d.store.delivery_pricing_available ?? Object.prototype.hasOwnProperty.call(d.store, 'delivery_settings'))
         }
         setReady(true)
@@ -290,7 +292,7 @@ export default function StoreSettings({ section = 'details' }: { section?: Setti
               ))}
             </div>
 
-            {deliveryPricingAvailable ? <DeliverySettingsEditor value={deliverySettings} onChange={setDeliverySettings} /> : <div className="card mb-16"><p>As configurações de frete por área aguardam ativação. Fale com o suporte para habilitar esse recurso.</p></div>}
+            {deliveryPricingAvailable ? <DeliverySettingsEditor value={deliverySettings} onChange={setDeliverySettings} distanceAvailable={distancePricingAvailable} /> : <div className="card mb-16"><p>As configurações de frete por área aguardam ativação. Fale com o suporte para habilitar esse recurso.</p></div>}
 
             </>}
 

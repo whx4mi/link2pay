@@ -16,7 +16,7 @@ export async function GET(req: NextRequest) {
     const context = await getStoreApiContext(req)
     if (context.response) return context.response
     const { mp_access_token_enc, ...safe } = context.store
-    return NextResponse.json({ store: { ...safe, has_mp_token: !!mp_access_token_enc, delivery_pricing_available: Object.prototype.hasOwnProperty.call(safe, 'delivery_settings') }, is_admin: true, admin_role: context.admin!.role, managed: true }, { headers: { 'Cache-Control': 'no-store' } })
+    return NextResponse.json({ store: { ...safe, distance_pricing_available: !!process.env.OPENROUTESERVICE_API_KEY, has_mp_token: !!mp_access_token_enc, delivery_pricing_available: Object.prototype.hasOwnProperty.call(safe, 'delivery_settings') }, is_admin: true, admin_role: context.admin!.role, managed: true }, { headers: { 'Cache-Control': 'no-store' } })
   }
   const supabase = await supabaseServer()
   const { data: { user } } = await supabase.auth.getUser()
@@ -28,7 +28,7 @@ export async function GET(req: NextRequest) {
   const { data } = await supabase.from('stores').select('*').eq('owner_id', user.id).maybeSingle()
   if (!data) return NextResponse.json({ store: null, is_admin, admin_role })
   const { mp_access_token_enc, ...safe } = data
-  return NextResponse.json({ store: { ...safe, has_mp_token: !!mp_access_token_enc, is_admin, delivery_pricing_available: Object.prototype.hasOwnProperty.call(data, 'delivery_settings') }, is_admin, admin_role })
+  return NextResponse.json({ store: { ...safe, distance_pricing_available: !!process.env.OPENROUTESERVICE_API_KEY, has_mp_token: !!mp_access_token_enc, is_admin, delivery_pricing_available: Object.prototype.hasOwnProperty.call(data, 'delivery_settings') }, is_admin, admin_role }, { headers: { 'Cache-Control': 'no-store' } })
 }
 
 // Cria ou atualiza a loja do usuário (criptografa o token MP).
@@ -57,7 +57,11 @@ export async function POST(req: NextRequest) {
   if (whatsapp !== undefined) fields.whatsapp = whatsapp || null
   if (notify_email !== undefined) fields.notify_email = notify_email || null
   if (delivery_settings !== undefined) {
-    try { fields.delivery_settings = parseDeliverySettings(delivery_settings) }
+    try {
+      const delivery = parseDeliverySettings(delivery_settings)
+      if (delivery.enabled && delivery.distance?.enabled && !process.env.OPENROUTESERVICE_API_KEY) return NextResponse.json({ error: 'O cálculo por distância aguarda ativação pela equipe. Configure taxas por bairro ou mantenha a retirada.' }, { status: 503 })
+      fields.delivery_settings = delivery
+    }
     catch (error) {
       if (error instanceof DeliveryValidationError) return NextResponse.json({ error: error.message }, { status: 400 })
       throw error

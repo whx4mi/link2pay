@@ -71,7 +71,7 @@ function harness() {
     if (cache.has(file)) return cache.get(file)
     const mod = { exports: {} }; cache.set(file, mod.exports)
     const code = ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
-    const localRequire = id => id in stubs ? stubs[id] : id.startsWith('@/') ? load(path.join(root, id.slice(2) + '.ts')) : require(id)
+    const localRequire = id => id in stubs ? stubs[id] : id.startsWith('@/') ? load(path.join(root, id.slice(2) + '.ts')) : id.startsWith('.') ? load(path.resolve(path.dirname(file), id)) : require(id)
     vm.runInNewContext(code, { module: mod, exports: mod.exports, require: localRequire, Response, URL, console: { ...console, error: (...args) => h.logs.push(args) }, process: { env: { NEXT_PUBLIC_URL: 'https://example.test' } } })
     return mod.exports
   }

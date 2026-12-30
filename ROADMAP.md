@@ -226,3 +226,21 @@ O segmento recomenda um modelo, sem impedir outra escolha. Trocar modelo preserv
 - **Impersonação por cookie de sessão** (proposta na spec do console) → entregue como **espelho read-only** (`/admin/lojistas/[id]/ver`), sem troca de sessão nem cookie — mais simples e sem risco de agir como o lojista.
 
 > Detalhe granular do cardápio food permanece em `ROADMAP-cardapio.md` (Fases A–E originais). Specs de fase em `docs/ADMIN-CONSOLE.md` e `docs/FASE-7-DELIVERY.md`. Este arquivo é o roadmap mestre.
+## Frete por CEP — implementação local em 29/dez/2026
+
+- [x] Taxas de bairros/regiões configuradas pelo lojista, cidade/UF e vários bairros por região.
+- [x] Consulta gratuita ViaCEP para preencher endereço e identificar área/taxa; confirmação com número/complemento e total.
+- [x] Recalcular no servidor; bloquear áreas não atendidas e falhas do provedor; CEP geral com escolha explícita e aviso de conferência.
+- [x] Preservar escolha manual e retirada; sem nova migração, chave ou alteração do preço R$ 29,90.
+- [x] 89 testes, build e compra COD local com consulta real ao CEP público de exemplo; detalhes em DEPLOY.md.
+- [ ] Publicar esta versão e ativar nas lojas desejadas. Não confundir com o commit 2933388 já publicado.
+
+## Frete por percurso e apresentação do produto — continuação local
+
+- [x] Confirmado pelo usuário: trajeto pelas ruas, endereço obrigatório da loja e preço por km.
+- [x] Bairro com preço tem prioridade; demais regiões usam rota, tarifa mínima e distância máxima configuradas.
+- [x] Consulta e cotação no servidor, dados da origem privados, total revisado antes da criação do pedido.
+- [x] Capturas reais de catálogo/editor com dados demonstrativos, ampliação acessível e adaptação móvel.
+- [ ] Configurar chave Standard do openrouteservice, publicar e validar endereços/rotas reais em loja de teste.
+
+Detalhes e limites: docs/FRETE-CEP-E-DISTANCIA.md.

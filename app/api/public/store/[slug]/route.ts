@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { supabaseAdmin } from '@/lib/supabase/admin'
 import { isStorePro, type Store } from '@/lib/store'
 import { isOpenNow, nextOpenLabel, type BusinessHours } from '@/lib/hours'
-import { parseDeliverySettings } from '@/lib/delivery'
+import { parseDeliverySettings, publicDeliverySettings } from '@/lib/delivery'
 import { isMissingColumnError } from '@/lib/schemaCompatibility'
 import { isMissingThemeTable, readPublishedTheme } from '@/lib/storefrontTheme'
 import { withAvailability } from '@/lib/inventoryServer'
@@ -105,7 +105,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ slug: s
       is_open: isOpenNow(store.business_hours as BusinessHours | null),
       next_open: nextOpenLabel(store.business_hours as BusinessHours | null),
       business_hours: store.business_hours ?? null,
-      delivery_settings: deliverySettings,
+      delivery_settings: publicDeliverySettings(deliverySettings),
       delivery_pricing_available: deliveryPricingAvailable,
       storefront_theme: theme,
     },

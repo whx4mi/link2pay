@@ -10,8 +10,12 @@ const ts = require('typescript')
 function harness() {
   const root = path.resolve(__dirname, '..'), cache = new Map()
   const state = { orders: [], preferences: [], allowed: true, open: true, rateError: null }
+  state.env = { NEXT_PUBLIC_URL: 'https://example.test', OPENROUTESERVICE_API_KEY: 'test-routing-key' }
+  state.routingCalls = []; state.routeMeters = 3500
   state.store = { id: 'store-test', plan: 'pro', pro_until: '2099-01-01', suspended: false, selfservice_enabled: true, pay_on_delivery_enabled: true, open_amount_enabled: true, mp_access_token_enc: 'fake', delivery_settings: { enabled: true, minimum_order: 20, estimate_min: 20, estimate_max: 45, zones: [{ id: 'centro', name: 'Centro', fee: 4.5 }] } }
   state.products = [{ id: '11111111-1111-4111-8111-111111111111', name: 'Refrigerante', price: 10, active: true, sold_out: false }]
+  state.postalCalls = []
+  state.postalData = { cep: '01001-000', logradouro: 'Praça da Sé', bairro: 'Sé', localidade: 'São Paulo', uf: 'SP' }
   const db = {
     from: table => {
       let fields = '', filters = {}
@@ -34,6 +38,7 @@ function harness() {
     rpc: async () => ({ data: state.allowed, error: state.rateError }),
   }
   const stubs = {
+    'next/cache': { unstable_cache: fn => fn },
     'next/server': { NextResponse: { json: (body, options) => Response.json(body, options) } },
     '@/lib/supabase/admin': { supabaseAdmin: () => { if (state.missingCredentials) throw new Error('Missing test config'); return db } },
     '@/lib/store': { hasAccess: s => !s.suspended && s.plan === 'pro', isStorePro: s => s.plan === 'pro' },
@@ -59,12 +64,29 @@ function harness() {
     const localRequire = id => {
       if (id in stubs) return stubs[id]
       if (id.startsWith('@/')) return load(path.join(root, id.slice(2) + '.ts'))
+      if (id.startsWith('.')) return load(path.resolve(path.dirname(file), id))
       return require(id)
     }
-    vm.runInNewContext(code, { exports: mod.exports, module: mod, require: localRequire, console, Response, process: { env: { NEXT_PUBLIC_URL: 'https://example.test' } } }, { filename: file })
+    const mockFetch = async (url, options) => {
+      const target = String(url)
+      if (target.startsWith('https://api.openrouteservice.org/')) {
+        state.routingCalls.push({url:target, options})
+        if (state.routingError) throw state.routingError
+        if (state.routingStatus) return Response.json({}, {status:state.routingStatus})
+        if (target.includes('/geocode/')) {
+          const [street,number,city,uf,cep] = new URL(target).searchParams.get('text').split(', ')
+          return Response.json({features:[{geometry:{type:'Point',coordinates:number==='10'?[-46.633,-23.55]:[-46.625,-23.56]},properties:{layer:'address',country_a:'BRA',confidence:1,housenumber:number,street,locality:city,region_a:uf,postalcode:cep,...state.geocodePatch}}]})
+        }
+        return Response.json({routes:[{summary:{distance:state.routeMeters}}]})
+      }
+      state.postalCalls.push({url:target,options}); if(state.postalError) throw state.postalError; return Response.json(state.postalData, {status:state.postalStatus || 200})
+    }
+    vm.runInNewContext(code, { exports: mod.exports, module: mod, require: localRequire, console, Response, URL, URLSearchParams, AbortSignal, fetch: mockFetch, process: { env: state.env } }, { filename: file })
     return mod.exports
   }
   const route = load(path.join(root, 'app/api/public/checkout/route.ts'))
+  const deliveryRoute = load(path.join(root, 'app/api/public/delivery/route.ts'))
+  state.deliveryQuote = async (patch = {}) => { const response = await deliveryRoute.POST({ json: async () => ({ slug: 'test', cep: '01001000', ...patch }), headers: new Headers() }); return { status: response.status, body: await response.json() } }
   const couponRoute = load(path.join(root, 'app/api/public/coupon/route.ts'))
   state.quote = async (patch = {}) => {
     const response = await couponRoute.POST({ json: async () => ({ slug: 'test', code: 'BEMVINDO', items: [{ id: state.products[0].id, quantity: 2 }], ...patch }), headers: new Headers() })
@@ -83,6 +105,102 @@ function harness() {
   }
   return state
 }
+
+function postalHarness() {
+  const h = harness()
+  Object.assign(h.store.delivery_settings, { lookup_by_cep: true, city: 'São Paulo', state: 'SP', zones: [{ id: 'central', name: 'Central', fee: 5, neighborhoods: ['Sé'] }, { id: 'barato', name: 'Centro', fee: 0 }] })
+  return h
+}
+
+function distanceHarness() {
+  const h = postalHarness()
+  h.store.delivery_settings.zones = []
+  h.store.delivery_settings.distance = {enabled:true,price_per_km:2,minimum_fee:5,max_km:15,store_address:{cep:'01001000',street:'Praça da Sé',number:'10',complement:''}}
+  return h
+}
+
+test('distância usa rota pelas ruas, preço por km e endereço obrigatório sem expor origem na vitrine', async () => {
+  const h=distanceHarness(), fields={cep:'01001000',number:'20'}
+  const initial=await h.deliveryQuote();assert.equal(initial.status,200);assert.equal(initial.body.requires_distance,true);assert.equal(h.routingCalls.length,0)
+  const quoted=await h.deliveryQuote({delivery_address:fields});assert.equal(quoted.status,200);assert.equal(quoted.body.distance.fee,7);assert.equal(quoted.body.distance.distance_meters,3500)
+  const result=await h.post({delivery_address:fields,delivery_fee:0,distance_meters:1,expected_total:27,delivery_zone_id:'barato'})
+  assert.equal(result.status,200);assert.equal(h.orders[0].delivery_fee,7);assert.match(h.orders[0].delivery_zone,/3,50 km/);assert.equal(h.orders[0].total,27)
+  const storefront=await (await h.getStore()).json();assert.equal(storefront.store.delivery_settings.distance.store_address,undefined)
+  assert.ok(h.routingCalls.every(c=>!c.url.includes('test-routing-key') && c.options.headers.Authorization==='test-routing-key'))
+  const route=h.routingCalls.find(c=>c.url.includes('/directions/'));assert.deepEqual(JSON.parse(route.options.body).coordinates,[[-46.633,-23.55],[-46.625,-23.56]])
+})
+test('bairro precificado inclusive gratuito tem prioridade e dispensa o serviço de rotas', async () => {
+  const h=distanceHarness();h.store.delivery_settings.zones=[{id:'se',name:'Sé',fee:0}];delete h.env.OPENROUTESERVICE_API_KEY
+  const quoted=await h.deliveryQuote();assert.equal(quoted.status,200);assert.equal(quoted.body.zone.fee,0)
+  assert.equal((await h.post({delivery_address:{cep:'01001000',number:'20'},expected_total:20})).status,200)
+  assert.equal(h.orders[0].delivery_fee,0);assert.equal(h.routingCalls.length,0)
+})
+test('distância bloqueia rota longa, provedor sem chave/fora do ar, ponto impreciso e alteração de total', async () => {
+  for(const patch of [{meters:15001,status:400},{key:false,status:503},{provider:429,status:503},{geocode:{confidence:0.4},status:400},{geocode:{layer:'locality'},status:400},{geocode:{region_a:'PR'},status:400},{geocode:{street:'Outra rua'},status:400},{geocode:{housenumber:'999'},status:400},{expected:20,status:409}]) {
+    const h=distanceHarness();if(patch.meters)h.routeMeters=patch.meters;if(patch.key===false)delete h.env.OPENROUTESERVICE_API_KEY;h.routingStatus=patch.provider;h.geocodePatch=patch.geocode
+    const result=await h.post({delivery_address:{cep:'01001000',number:'20'},expected_total:patch.expected??27})
+    assert.equal(result.status,patch.status,JSON.stringify(result));assert.equal(h.orders.length,0);assert.equal(h.preferences.length,0)
+  }
+  const missing=distanceHarness();missing.store.delivery_settings.distance.store_address.number='';assert.equal((await missing.deliveryQuote()).status,503)
+})
+
+test('CEP geral no modo por km não permite trocar a rota por uma área barata forjada', async () => {
+  const h=distanceHarness();h.postalData.bairro='';h.store.delivery_settings.zones=[{id:'barato',name:'Centro',fee:0}]
+  const response=await h.post({delivery_address:{cep:'01001000',number:'20'},delivery_zone_id:'barato',expected_total:27})
+  assert.equal(response.status,200);assert.equal(h.orders[0].delivery_fee,7);assert.match(h.orders[0].delivery_zone,/Por distância/)
+})
+
+test('consulta de CEP cota bairro configurado e checkout recalcula área, endereço e cobrança no servidor', async () => {
+  const h = postalHarness(), quote = await h.deliveryQuote()
+  assert.equal(quote.status, 200); assert.equal(quote.body.zone.fee, 5)
+  assert.equal(quote.body.requires_neighborhood, false)
+  const result = await h.post({ delivery_zone_id: 'barato', delivery_fee: 0, delivery_address: { cep: '01001-000', number: '10', complement: 'Casa', street: 'Forjada' }, address: 'Outro bairro', expected_total: 25, pay_on_delivery: false })
+  assert.equal(result.status, 200)
+  assert.equal(h.orders[0].delivery_fee, 5); assert.equal(h.orders[0].delivery_zone, 'Central')
+  assert.match(h.orders[0].address, /Praça da Sé, 10, Casa — Sé — São Paulo\/SP/)
+  assert.equal(h.preferences[0].items.find(i=>i.id==='delivery-fee').unit_price, 5)
+  assert.equal(h.postalCalls.length, 2)
+  assert.ok(h.postalCalls.every(c=>c.url==='https://viacep.com.br/ws/01001000/json/' && !('body' in c.options)))
+})
+test('CEP inválido, inexistente, fora da área, indisponível ou número ausente impedem criar pedido', async () => {
+  const cases = [
+    { cep: '01001A000', status: 400 },
+    { data: { erro: true }, status: 404 },
+    { data: { bairro: 'Outro' }, status: 400 },
+    { data: { localidade: 'Campinas' }, status: 400 },
+    { data: { uf: 'PR' }, status: 400 },
+    { data: { cep: '99999-999' }, status: 503 },
+    { error: new Error('offline'), status: 503 },
+    { number: '', status: 400 },
+  ]
+  for (const item of cases) {
+    const h=postalHarness(); if(item.data)Object.assign(h.postalData,item.data);h.postalError=item.error
+    const result=await h.post({ delivery_address:{cep:item.cep||'01001000',number:item.number??'10'},expected_total:25 })
+    assert.equal(result.status,item.status,JSON.stringify(result));assert.equal(h.orders.length,0);assert.equal(h.preferences.length,0)
+  }
+})
+test('CEP geral exige bairro permitido e rua; retirada não depende de consulta', async () => {
+  const h=postalHarness();h.postalData.bairro='';h.postalData.logradouro=''
+  assert.equal((await h.deliveryQuote()).body.requires_neighborhood,true)
+  const fields={cep:'01001000',number:'s/n',street:'Rua teste'}
+  assert.equal((await h.post({delivery_zone_id:null,delivery_address:fields})).status,400)
+  assert.equal((await h.post({delivery_zone_id:'central',delivery_address:{...fields,street:''}})).status,400)
+  assert.equal((await h.post({delivery_zone_id:'central',delivery_address:fields,expected_total:25})).status,200)
+  h.postalError=new Error('offline');const calls=h.postalCalls.length
+  assert.equal((await h.post({fulfillment:'pickup',expected_total:20})).status,200)
+  assert.equal(h.postalCalls.length,calls)
+})
+test('cotação respeita limites, disponibilidade da loja e configuração; total antigo exige revisão', async () => {
+  const h=postalHarness(); h.allowed=false
+  assert.equal((await h.deliveryQuote()).status,429);assert.equal(h.postalCalls.length,0)
+  h.allowed=true;h.rateError={message:'offline'};assert.equal((await h.deliveryQuote()).status,503)
+  h.rateError=null;h.store.suspended=true;assert.equal((await h.deliveryQuote()).status,404)
+  h.store.suspended=false;h.store.delivery_settings.city='';assert.equal((await h.deliveryQuote()).status,503)
+  h.store.delivery_settings.city='São Paulo'
+  assert.equal((await h.post({delivery_address:{cep:'01001000',number:'10'},expected_total:20})).status,409)
+  assert.equal(h.orders.length,0)
+  assert.equal((await h.deliveryQuote({cep:'01001A000'})).status,400)
+})
 
 test('checkout persiste frete/área/prazo reais e ignora a taxa forjada do cliente', async () => {
   const h = harness(), response = await h.post({ delivery_fee: 0.01, expected_total: 24.5 })

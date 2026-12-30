@@ -1,8 +1,24 @@
 # Deploy — GitHub → Vercel (Fase 1: multi-lojista)
 
+## Distância pelas ruas e telas reais — implementação local em 29/dez/2026
+
+Usuário confirmou **trajeto pelas ruas**. A taxa fixa de bairro tem prioridade; sem correspondência, a opção por km exige endereço da loja, preço/km, frete mínimo e limite de distância. Sem migração nova. A página de apresentação inclui capturas reais do catálogo e do editor móvel, com dados demonstrativos e ampliação acessível.
+
+Para ativar rotas: criar uma chave Standard do openrouteservice no [painel do provedor](https://account.heigit.org/), configurar **`OPENROUTESERVICE_API_KEY`** somente no servidor/Production da Vercel e publicar novamente. Sem chave, o servidor impede habilitar a opção. O CEP e as taxas por bairro continuam sem chave. Não compartilhar a chave no chat/Git nem usar prefixo `NEXT_PUBLIC_`.
+
+Veja [configuração, regras, cotas e validação](docs/FRETE-CEP-E-DISTANCIA.md). Rotas/geocodificação foram exercitadas com provedor simulado; **integração real com chave e endereços de teste ainda pendente**. O usuário continua responsável pelo commit/push. Não houve alteração de produção, preço ou trial.
+
+## Frete por CEP e bairros — primeira etapa local em 29/dez/2026
+
+- Sem nova migração: amplia o JSONB `stores.delivery_settings` da 013. Usa ViaCEP por HTTPS, sem chave de API ou variável nova. Preserva lojas com escolha manual; a identificação por CEP exige ativação explícita em **Configurações → Pedidos e entrega** depois da publicação.
+- Lojista informa cidade/UF, bairros ou regiões e taxas. Uma região pode conter vários nomes de bairros. A API consulta somente o CEP; número/complemento e dados pessoais do comprador não vão ao ViaCEP. Consulta com timeout de 5s e cache de 24h no fetch do servidor; respostas do nosso endpoint são no-store.
+- Novo `POST /api/public/delivery` compartilha os limites distribuídos do checkout da 012 (30/min por cliente/loja, 120/min por loja, consultas e envios somados). O envio do pedido consulta o CEP no servidor e recalcula bairro/taxa, endereço e total; não aceita taxa ou bairro conhecido forjados pelo navegador. CEP geral sem bairro permite escolha explícita entre áreas cadastradas somente na cidade/UF atendida. O lojista confere o endereço ao aceitar.
+- Se a consulta falhar, o fluxo informa o erro e não cria entrega gratuita. Retirada e lojas que usam área manual continuam independentes do ViaCEP. CEP não é verificação da localização física do comprador nem cálculo de distância. Documentação e restrição de uso massivo: [ViaCEP](https://viacep.com.br/).
+- Validação local: 89 testes Node e build aprovados; navegador com Next real, banco local PGlite e consulta real ao CEP público de exemplo `01001-000` criou pedido COD simulado de R$ 31,50 (pack R$ 27 + frete R$ 4,50), salvou endereço/área e reservou 6 unidades. Conferência móvel sem overflow e sem erros/avisos no console observado. Produção, MP e e-mails não foram utilizados. Commit/push continuam a cargo do usuário.
+
 ## Conveniência e página de apresentação — 29/dez/2026
 
-Implementação preparada localmente. **A migração 017 não foi aplicada no Supabase e não houve publicação nesta entrega.** A mensalidade permanece R$ 29,90 e o trial permanece 60 dias.
+**Atualização após publicação:** o usuário aplicou a 017 e publicou o commit `2933388`. A estrutura da migração no Supabase correto e a aplicação pública foram conferidas em produção. Consulte [evidências e limites da validação](docs/VALIDACAO-PRODUCAO-2026-12-29.md); ciclo transacional de estoque/aceite, agendamento do cron e pagamentos reais continuam sem comprovação remota. A mensalidade permanece R$ 29,90 e o trial permanece 60 dias. O procedimento abaixo serve como referência para próximas instalações.
 
 1. Confirmar o projeto Supabase **`kiljjvheasxinbzlguyd`** e as migrações anteriores. Executar `scripts/migrations/017-convenience-inventory.sql` no SQL Editor. Ela cria estoque/reservas, apresentações e aceite, sem ajustar saldos de produtos antigos ou alterar assinaturas. Os pedidos anteriores conservam o fluxo legado.
 2. Conferir `inventory_stocks`, `inventory_reservations`, as colunas novas de `products`/`orders` e as funções `save_catalog_product` e `act_on_store_order`. A migração é transacional e reaplicável. Reservas são privadas e saldos só têm leitura do dono por RLS; as funções revalidam loja/acesso ou papel service_role.
